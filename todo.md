@@ -25,10 +25,10 @@
 - [x] Verificar qualidade das imagens geradas (API com limite atingido - usa fallback azul)
 - [ ] Ajustar posicionamento do texto (aguardando coordenadas do usuário)
 
-## Fase 5: Implementar API Gratuita (Pollinations.ai)
-- [x] Criar função generateImagePollinations no servidor
-- [x] Atualizar router generate.post para usar Pollinations.ai
-- [x] Testar geração de imagens com nova API (Pollinations.ai funcionando!)
+## Fase 5: Geração de Imagens
+- [x] Implementar geração de imagens com API do Manus
+- [x] Remover integração com Pollinations.ai
+- [x] Restaurar API nativa do Manus
 
 ## Fase 6: Integração ElevenLabs (Locução)
 - [x] Criar função de text-to-speech com ElevenLabs

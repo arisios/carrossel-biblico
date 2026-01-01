@@ -7,7 +7,7 @@ import { nanoid } from "nanoid";
 import { getDb } from "./db";
 import { projects, slides, slideImages, bibleBooks, bibleVerses, SlideData, SlideElement } from "../drizzle/schema";
 import { getVersesFromChapter, getBooks, getRandomChapter, getBookInfo } from "./bibleDb";
-import { generateImagePollinations } from "./pollinationsImage";
+import { generateImage } from "./_core/imageGeneration";
 import { generateSpeech, listVoices, getUsage, VOICES } from "./elevenLabsTTS";
 import { ENV } from "./_core/env";
 import { eq, and } from "drizzle-orm";
@@ -262,12 +262,8 @@ async function generateSlides(
       // Gerar imagem com IA
       const prompt = `Imagem bíblica emocionante, cinematográfica e inspiradora baseada no versículo: "${verseText}". Estilo fotográfico profissional, iluminação dourada dramática, paisagem majestosa, atmosfera reverente e pacífica, cores quentes, raios de luz divina.`;
       
-      const { url: imageUrl } = await generateImagePollinations({ 
+      const { url: imageUrl } = await generateImage({
         prompt,
-        width: 1080,
-        height: platform === "tiktok" ? 1920 : 1350,
-        model: "turbo",
-        enhance: true,
       });
 
       // Criar slide com imagem
