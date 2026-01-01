@@ -24,3 +24,8 @@
 - [x] Testar download de todos os slides como PNG (funciona)
 - [x] Verificar qualidade das imagens geradas (API com limite atingido - usa fallback azul)
 - [ ] Ajustar posicionamento do texto (aguardando coordenadas do usuário)
+
+## Fase 5: Implementar API Gratuita (Pollinations.ai)
+- [x] Criar função generateImagePollinations no servidor
+- [x] Atualizar router generate.post para usar Pollinations.ai
+- [x] Testar geração de imagens com nova API (Pollinations.ai funcionando!)
