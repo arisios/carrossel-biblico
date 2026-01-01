@@ -29,3 +29,10 @@
 - [x] Criar função generateImagePollinations no servidor
 - [x] Atualizar router generate.post para usar Pollinations.ai
 - [x] Testar geração de imagens com nova API (Pollinations.ai funcionando!)
+
+## Fase 6: Integração ElevenLabs (Locução)
+- [x] Criar função de text-to-speech com ElevenLabs
+- [x] Configurar API Key via webdev_request_secrets
+- [x] Adicionar router TTS no backend
+- [x] Adicionar interface de locução no Editor
+- [x] Testar geração de áudio (funcionando!)

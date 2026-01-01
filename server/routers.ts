@@ -8,6 +8,8 @@ import { getDb } from "./db";
 import { projects, slides, slideImages, bibleBooks, bibleVerses, SlideData, SlideElement } from "../drizzle/schema";
 import { getVersesFromChapter, getBooks, getRandomChapter, getBookInfo } from "./bibleDb";
 import { generateImagePollinations } from "./pollinationsImage";
+import { generateSpeech, listVoices, getUsage, VOICES } from "./elevenLabsTTS";
+import { ENV } from "./_core/env";
 import { eq, and } from "drizzle-orm";
 
 export const appRouter = router({
@@ -166,6 +168,62 @@ export const appRouter = router({
 
         return { projectId, slideCount, bookName: bookInfo.name, chapter: input.chapter };
       }),
+  }),
+
+  // Router de Text-to-Speech (ElevenLabs)
+  tts: router({
+    // Gerar áudio para um texto
+    generate: protectedProcedure
+      .input(z.object({
+        text: z.string(),
+        voiceId: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const apiKey = ENV.elevenLabsApiKey;
+        if (!apiKey) {
+          throw new Error("API Key da ElevenLabs não configurada");
+        }
+        const { url } = await generateSpeech({
+          text: input.text,
+          voiceId: input.voiceId,
+          apiKey,
+        });
+        return { audioUrl: url };
+      }),
+
+    // Listar vozes disponíveis
+    listVoices: protectedProcedure
+      .query(async () => {
+        const apiKey = ENV.elevenLabsApiKey;
+        if (!apiKey) {
+          throw new Error("API Key da ElevenLabs não configurada");
+        }
+        const voices = await listVoices(apiKey);
+        return voices;
+      }),
+
+    // Verificar uso de créditos
+    getUsage: protectedProcedure
+      .query(async () => {
+        const apiKey = ENV.elevenLabsApiKey;
+        if (!apiKey) {
+          throw new Error("API Key da ElevenLabs não configurada");
+        }
+        const usage = await getUsage(apiKey);
+        return usage;
+      }),
+
+    // Vozes pré-definidas
+    getPresetVoices: publicProcedure.query(() => {
+      return [
+        { id: VOICES.rachel, name: "Rachel", gender: "feminina", description: "Clara e profissional" },
+        { id: VOICES.bella, name: "Bella", gender: "feminina", description: "Suave e acolhedora" },
+        { id: VOICES.elli, name: "Elli", gender: "feminina", description: "Jovem e animada" },
+        { id: VOICES.adam, name: "Adam", gender: "masculina", description: "Profunda e séria" },
+        { id: VOICES.josh, name: "Josh", gender: "masculina", description: "Jovem e dinâmica" },
+        { id: VOICES.sam, name: "Sam", gender: "masculina", description: "Narrativa e calma" },
+      ];
+    }),
   }),
 });
 

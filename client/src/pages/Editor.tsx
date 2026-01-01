@@ -4,7 +4,8 @@ import { trpc } from "@/lib/trpc";
 import { useParams, useLocation } from "wouter";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import { Loader2, Download, ChevronLeft, ChevronRight, Home, Image as ImageIcon } from "lucide-react";
+import { Loader2, Download, ChevronLeft, ChevronRight, Home, Image as ImageIcon, Volume2, Play, Pause } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { SlideData, SlideElement } from "../../../drizzle/schema";
 
 // Constantes do sistema de coordenadas (baseado no documento)
@@ -139,6 +140,13 @@ export default function Editor() {
   const [downloadProgress, setDownloadProgress] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [imagesLoaded, setImagesLoaded] = useState(false);
+  
+  // Estados de locução
+  const [selectedVoice, setSelectedVoice] = useState("21m00Tcm4TlvDq8ikWAM"); // Rachel
+  const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const projectId = parseInt(id || "0");
 
@@ -157,6 +165,72 @@ export default function Editor() {
   const isLoading = projectLoading || slidesLoading;
   const currentSlideData = slides?.[currentSlide];
   const platform = project?.platform || "instagram";
+
+  // Queries de TTS
+  const { data: presetVoices } = trpc.tts.getPresetVoices.useQuery();
+  const generateAudioMutation = trpc.tts.generate.useMutation({
+    onSuccess: (data) => {
+      setAudioUrl(data.audioUrl);
+      toast.success("Locução gerada com sucesso!");
+    },
+    onError: (error) => {
+      toast.error(`Erro ao gerar locução: ${error.message}`);
+    },
+  });
+
+  // Função para gerar locução do slide atual
+  const handleGenerateAudio = async () => {
+    if (!currentSlideData) return;
+    
+    const data = currentSlideData.data as SlideData;
+    const bodyElement = data.elements?.find(el => el.role === "body");
+    const subtitleElement = data.elements?.find(el => el.role === "subtitle");
+    
+    if (!bodyElement?.content) {
+      toast.error("Nenhum texto encontrado no slide");
+      return;
+    }
+    
+    const text = `${bodyElement.content}. ${subtitleElement?.content || ""}`;
+    
+    setIsGeneratingAudio(true);
+    try {
+      await generateAudioMutation.mutateAsync({
+        text,
+        voiceId: selectedVoice,
+      });
+    } finally {
+      setIsGeneratingAudio(false);
+    }
+  };
+
+  // Função para tocar/pausar áudio
+  const togglePlayAudio = () => {
+    if (!audioUrl) return;
+    
+    if (!audioRef.current) {
+      audioRef.current = new Audio(audioUrl);
+      audioRef.current.onended = () => setIsPlaying(false);
+    }
+    
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      audioRef.current.play();
+      setIsPlaying(true);
+    }
+  };
+
+  // Limpar áudio ao mudar de slide
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setAudioUrl(null);
+    setIsPlaying(false);
+  }, [currentSlide]);
 
   // Pré-carregar todas as imagens de fundo
   useEffect(() => {
@@ -443,6 +517,80 @@ export default function Editor() {
               >
                 <ChevronRight className="w-4 h-4" />
               </Button>
+            </div>
+
+            {/* Locução */}
+            <div className="mt-4 pt-4 border-t border-white/10">
+              <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
+                <Volume2 className="w-4 h-4" />
+                Locução
+              </h3>
+              
+              <div className="space-y-3">
+                {/* Seletor de Voz */}
+                <Select value={selectedVoice} onValueChange={setSelectedVoice}>
+                  <SelectTrigger className="w-full bg-white/5 border-white/20 text-white">
+                    <SelectValue placeholder="Selecione uma voz" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-800 border-white/20">
+                    {presetVoices?.map((voice) => (
+                      <SelectItem 
+                        key={voice.id} 
+                        value={voice.id}
+                        className="text-white hover:bg-white/10"
+                      >
+                        {voice.name} ({voice.gender}) - {voice.description}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {/* Botões de Ação */}
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleGenerateAudio}
+                    disabled={isGeneratingAudio}
+                    className="flex-1 bg-purple-600 hover:bg-purple-700"
+                  >
+                    {isGeneratingAudio ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Gerando...
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-4 h-4 mr-2" />
+                        Gerar Locução
+                      </>
+                    )}
+                  </Button>
+                  
+                  {audioUrl && (
+                    <Button
+                      onClick={togglePlayAudio}
+                      variant="outline"
+                      className="border-white/20 text-white hover:bg-white/10"
+                    >
+                      {isPlaying ? (
+                        <Pause className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4" />
+                      )}
+                    </Button>
+                  )}
+                </div>
+
+                {/* Link de Download do Áudio */}
+                {audioUrl && (
+                  <a
+                    href={audioUrl}
+                    download={`locucao-slide-${currentSlide + 1}.mp3`}
+                    className="block text-center text-sm text-purple-400 hover:text-purple-300 underline"
+                  >
+                    Baixar áudio MP3
+                  </a>
+                )}
+              </div>
             </div>
           </Card>
 
