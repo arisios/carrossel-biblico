@@ -1,0 +1,16 @@
+{
+  "query": "SELECT JSON_EXTRACT(data, '$.elements[0].y') as bodyY, JSON_EXTRACT(data, '$.elements[0].height') as bodyHeight, JSON_EXTRACT(data, '$.elements[1].y') as subtitleY, JSON_EXTRACT(data, '$.elements[1].height') as subtitleHeight FROM slides WHERE projectId = 4 LIMIT 1",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user jBC2ktSCzeC14Eh.1cee0ad4be17 --database EMaysmqm3qaqq6VwEVs5vb --execute SELECT JSON_EXTRACT(data, '$.elements[0].y') as bodyY, JSON_EXTRACT(data, '$.elements[0].height') as bodyHeight, JSON_EXTRACT(data, '$.elements[1].y') as subtitleY, JSON_EXTRACT(data, '$.elements[1].height') as subtitleHeight FROM slides WHERE projectId = 4 LIMIT 1",
+  "rows": [
+    {
+      "bodyY": "40",
+      "bodyHeight": "200",
+      "subtitleY": "85",
+      "subtitleHeight": "40"
+    }
+  ],
+  "messages": [],
+  "stdout": "bodyY\tbodyHeight\tsubtitleY\tsubtitleHeight\n40\t200\t85\t40\n",
+  "stderr": "",
+  "execution_time_ms": 558
+}

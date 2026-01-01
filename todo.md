@@ -1,0 +1,26 @@
+# Gerador de Carroséis Bíblicos - TODO
+
+## Fase 1: Banco de Dados
+- [x] Atualizar schema com tabelas bibleBooks, bibleVerses, projects, slides, slideImages
+- [x] Executar migrations (pnpm db:push)
+- [x] Criar script de importação da Bíblia
+- [x] Importar NVI e ACF no banco (62.211 versículos)
+
+## Fase 2: Backend
+- [x] Criar server/bibleDb.ts com funções getBooks e getVersesFromChapter
+- [x] Criar router generate.post no server/routers.ts
+- [x] Implementar geração de imagem com IA
+- [x] Implementar upload S3
+- [x] Implementar criação de slides com estrutura correta
+
+## Fase 3: Frontend
+- [x] Criar página Home com botão "Gerar Postagem Automática"
+- [x] Criar página Editor para visualizar slides
+- [x] Implementar função de download com delays corretos (300ms + 500ms)
+- [x] Adicionar rotas no App.tsx
+
+## Fase 4: Testes
+- [x] Testar geração automática (funciona - gera projetos aleatórios)
+- [x] Testar download de todos os slides como PNG (funciona)
+- [x] Verificar qualidade das imagens geradas (API com limite atingido - usa fallback azul)
+- [ ] Ajustar posicionamento do texto (aguardando coordenadas do usuário)

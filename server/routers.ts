@@ -1,28 +1,389 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { z } from "zod";
+import { nanoid } from "nanoid";
+import { getDb } from "./db";
+import { projects, slides, slideImages, bibleBooks, bibleVerses, SlideData, SlideElement } from "../drizzle/schema";
+import { getVersesFromChapter, getBooks, getRandomChapter, getBookInfo } from "./bibleDb";
+import { generateImage } from "./_core/imageGeneration";
+import { eq, and } from "drizzle-orm";
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  // Router da Bíblia
+  bible: router({
+    getBooks: publicProcedure
+      .input(z.object({ version: z.string().default("nvi") }))
+      .query(async ({ input }) => {
+        return await getBooks(input.version);
+      }),
+
+    getChapter: publicProcedure
+      .input(z.object({
+        bookAbbrev: z.string(),
+        chapter: z.number(),
+        version: z.string().default("nvi"),
+      }))
+      .query(async ({ input }) => {
+        return await getVersesFromChapter(input.bookAbbrev, input.chapter, input.version);
+      }),
+  }),
+
+  // Router de projetos
+  projects: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) return [];
+      
+      const userProjects = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.userId, ctx.user.id))
+        .orderBy(projects.createdAt);
+      
+      return userProjects;
+    }),
+
+    get: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return null;
+        
+        const [project] = await db
+          .select()
+          .from(projects)
+          .where(eq(projects.id, input.id))
+          .limit(1);
+        
+        return project || null;
+      }),
+
+    getSlides: publicProcedure
+      .input(z.object({ projectId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        
+        const projectSlides = await db
+          .select()
+          .from(slides)
+          .where(eq(slides.projectId, input.projectId))
+          .orderBy(slides.order);
+        
+        return projectSlides;
+      }),
+  }),
+
+  // Router de geração
+  generate: router({
+    // Geração automática (sistema escolhe o trecho)
+    auto: protectedProcedure
+      .input(z.object({
+        platform: z.enum(["instagram", "tiktok", "youtube-shorts"]).default("instagram"),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("Database not available");
+
+        // Escolher um capítulo aleatório
+        const { bookAbbrev, chapter } = await getRandomChapter("nvi");
+        const bookInfo = await getBookInfo(bookAbbrev, "nvi");
+        
+        if (!bookInfo) {
+          throw new Error("Book not found");
+        }
+
+        // Buscar versículos
+        const verses = await getVersesFromChapter(bookAbbrev, chapter, "nvi");
+        
+        if (verses.length === 0) {
+          throw new Error("No verses found");
+        }
+
+        // Criar projeto
+        const [projectResult] = await db.insert(projects).values({
+          userId: ctx.user.id,
+          name: `${bookInfo.name} ${chapter}`,
+          platform: input.platform,
+        });
+
+        const projectId = projectResult.insertId;
+
+        // Gerar slides
+        const slideCount = await generateSlides(db, projectId, verses, bookInfo.name, chapter, input.platform);
+
+        return { projectId, slideCount, bookName: bookInfo.name, chapter };
+      }),
+
+    // Geração manual (usuário escolhe o trecho)
+    manual: protectedProcedure
+      .input(z.object({
+        bookAbbrev: z.string(),
+        chapter: z.number(),
+        version: z.string().default("nvi"),
+        platform: z.enum(["instagram", "tiktok", "youtube-shorts"]).default("instagram"),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("Database not available");
+
+        const bookInfo = await getBookInfo(input.bookAbbrev, input.version);
+        
+        if (!bookInfo) {
+          throw new Error("Book not found");
+        }
+
+        // Buscar versículos
+        const verses = await getVersesFromChapter(input.bookAbbrev, input.chapter, input.version);
+        
+        if (verses.length === 0) {
+          throw new Error("No verses found");
+        }
+
+        // Criar projeto
+        const [projectResult] = await db.insert(projects).values({
+          userId: ctx.user.id,
+          name: `${bookInfo.name} ${input.chapter}`,
+          platform: input.platform,
+        });
+
+        const projectId = projectResult.insertId;
+
+        // Gerar slides
+        const slideCount = await generateSlides(db, projectId, verses, bookInfo.name, input.chapter, input.platform);
+
+        return { projectId, slideCount, bookName: bookInfo.name, chapter: input.chapter };
+      }),
+  }),
 });
+
+// Função auxiliar para gerar slides
+async function generateSlides(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  projectId: number,
+  verses: Array<{ verse: number; text: string; bookName: string }>,
+  bookName: string,
+  chapter: number,
+  platform: string
+) {
+  // Distribuição de versículos
+  let versesPerSlide = 1;
+  if (verses.length > 10 && verses.length <= 20) {
+    versesPerSlide = 2;
+  }
+
+  // Agrupar versículos
+  const groups: Array<Array<{ verse: number; text: string }>> = [];
+  for (let i = 0; i < verses.length; i += versesPerSlide) {
+    groups.push(verses.slice(i, i + versesPerSlide));
+  }
+
+  // Limitar a 10 slides por carrossel
+  const slidesToCreate = groups.slice(0, 10);
+
+  for (let i = 0; i < slidesToCreate.length; i++) {
+    const group = slidesToCreate[i];
+    const verseText = group.map(v => v.text).join(" ");
+    const verseRef = group.length === 1 
+      ? `${bookName} ${chapter}:${group[0].verse}`
+      : `${bookName} ${chapter}:${group[0].verse}-${group[group.length - 1].verse}`;
+
+    try {
+      // Gerar imagem com IA
+      const prompt = `Imagem bíblica emocionante, cinematográfica e inspiradora baseada no versículo: "${verseText}". Estilo fotográfico profissional, iluminação dourada dramática, paisagem majestosa, atmosfera reverente e pacífica, cores quentes, raios de luz divina.`;
+      
+      const { url: imageUrl } = await generateImage({ prompt });
+
+      // Criar slide com imagem
+      const slideData: SlideData = {
+        background: {
+          type: "image",
+          value: imageUrl || "#1e3a8a",
+          brightness: 100,
+          contrast: 100,
+        },
+        overlay: {
+          enabled: true,
+          color: "#000000",
+          opacity: 45,
+        },
+        elements: [
+          // Elemento 1: Texto do versículo (role: body)
+          {
+            id: nanoid(),
+            type: "text",
+            role: "body",
+            content: verseText,
+            x: 15,
+            y: 30,
+            width: 350,
+            height: 380,
+            fontSize: 36,
+            fontFamily: "Inter",
+            fontWeight: "bold",
+            color: "#FFFFFF",
+            textAlign: "center",
+            lineHeight: 1.5,
+            letterSpacing: 0.5,
+            marginLeft: 30,
+            marginRight: 30,
+            rotation: 0,
+            shadow: true,
+            shadowColor: "#000000",
+            shadowBlur: 12,
+            shadowOffsetX: 2,
+            shadowOffsetY: 2,
+            textStroke: false,
+            textStrokeColor: "#000000",
+            textStrokeWidth: 0,
+          } as SlideElement,
+          // Elemento 2: Referência (role: subtitle)
+          {
+            id: nanoid(),
+            type: "text",
+            role: "subtitle",
+            content: verseRef,
+            x: 15,
+            y: 420,
+            width: 350,
+            height: 40,
+            fontSize: 20,
+            fontFamily: "Inter",
+            fontWeight: "600",
+            color: "#FFFFFF",
+            textAlign: "center",
+            lineHeight: 1.3,
+            letterSpacing: 1,
+            marginLeft: 40,
+            marginRight: 40,
+            rotation: 0,
+            shadow: true,
+            shadowColor: "#000000",
+            shadowBlur: 10,
+            shadowOffsetX: 1,
+            shadowOffsetY: 1,
+            textStroke: false,
+            textStrokeColor: "#000000",
+            textStrokeWidth: 0,
+          } as SlideElement,
+        ],
+      };
+
+      await db.insert(slides).values({
+        projectId,
+        order: i + 1,
+        data: slideData,
+        verseReference: `${verseRef} (NVI)`,
+      });
+
+      // Salvar imagem no banco
+      if (imageUrl) {
+        await db.insert(slideImages).values({
+          slideId: i + 1, // Temporário, será atualizado
+          imageUrl,
+          fileKey: `generated/${Date.now()}.png`,
+          isActive: true,
+        });
+      }
+
+    } catch (error) {
+      console.error(`Erro ao gerar slide ${i + 1}:`, error);
+      
+      // Fallback: slide com fundo azul
+      const slideData: SlideData = {
+        background: {
+          type: "color",
+          value: "#1e3a8a",
+          brightness: 100,
+          contrast: 100,
+        },
+        overlay: {
+          enabled: false,
+          color: "#000000",
+          opacity: 0,
+        },
+        elements: [
+          {
+            id: nanoid(),
+            type: "text",
+            role: "body",
+            content: verseText,
+            x: 50,
+            y: 40,
+            width: 300,
+            height: 200,
+            fontSize: 32,
+            fontFamily: "Inter",
+            fontWeight: "bold",
+            color: "#FFFFFF",
+            textAlign: "center",
+            lineHeight: 1.5,
+            letterSpacing: 0.5,
+            marginLeft: 30,
+            marginRight: 30,
+            rotation: 0,
+            shadow: true,
+            shadowColor: "#000000",
+            shadowBlur: 8,
+            shadowOffsetX: 2,
+            shadowOffsetY: 2,
+            textStroke: false,
+            textStrokeColor: "#000000",
+            textStrokeWidth: 0,
+          } as SlideElement,
+          {
+            id: nanoid(),
+            type: "text",
+            role: "subtitle",
+            content: verseRef,
+            x: 50,
+            y: 85,
+            width: 300,
+            height: 40,
+            fontSize: 18,
+            fontFamily: "Inter",
+            fontWeight: "600",
+            color: "#FFFFFF",
+            textAlign: "center",
+            lineHeight: 1.3,
+            letterSpacing: 1,
+            marginLeft: 40,
+            marginRight: 40,
+            rotation: 0,
+            shadow: true,
+            shadowColor: "#000000",
+            shadowBlur: 6,
+            shadowOffsetX: 1,
+            shadowOffsetY: 1,
+            textStroke: false,
+            textStrokeColor: "#000000",
+            textStrokeWidth: 0,
+          } as SlideElement,
+        ],
+      };
+
+      await db.insert(slides).values({
+        projectId,
+        order: i + 1,
+        data: slideData,
+        verseReference: `${verseRef} (NVI)`,
+      });
+    }
+  }
+
+  return slidesToCreate.length;
+}
 
 export type AppRouter = typeof appRouter;

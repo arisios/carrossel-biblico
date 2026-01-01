@@ -1,31 +1,264 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { trpc } from "@/lib/trpc";
 import { getLoginUrl } from "@/const";
-import { Streamdown } from 'streamdown';
+import { toast } from "sonner";
+import { useLocation } from "wouter";
+import { useState } from "react";
+import { Loader2, Sparkles, BookOpen, Download } from "lucide-react";
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Workflow, Frontend Best Practices, Design Guide and Common Pitfalls
- */
 export default function Home() {
-  // The userAuth hooks provides authentication state
-  // To implement login/logout functionality, simply call logout() or redirect to getLoginUrl()
-  let { user, loading, error, isAuthenticated, logout } = useAuth();
+  const { user, loading: authLoading, isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
+  const [platform, setPlatform] = useState<"instagram" | "tiktok">("instagram");
+  const [selectedBook, setSelectedBook] = useState<string>("");
+  const [selectedChapter, setSelectedChapter] = useState<string>("");
+  const [showManual, setShowManual] = useState(false);
 
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
+  // Buscar livros da Bíblia
+  const { data: books } = trpc.bible.getBooks.useQuery({ version: "nvi" });
+
+  // Mutação para geração automática
+  const autoGenerate = trpc.generate.auto.useMutation({
+    onSuccess: (data) => {
+      toast.success(`${data.slideCount} slides criados para ${data.bookName} ${data.chapter}!`);
+      setLocation(`/editor/${data.projectId}`);
+    },
+    onError: (error) => {
+      toast.error("Erro ao gerar postagem: " + error.message);
+    },
+  });
+
+  // Mutação para geração manual
+  const manualGenerate = trpc.generate.manual.useMutation({
+    onSuccess: (data) => {
+      toast.success(`${data.slideCount} slides criados para ${data.bookName} ${data.chapter}!`);
+      setLocation(`/editor/${data.projectId}`);
+    },
+    onError: (error) => {
+      toast.error("Erro ao gerar postagem: " + error.message);
+    },
+  });
+
+  const handleAutoGenerate = () => {
+    toast.info("Gerando postagem... Aguarde 1-2 minutos");
+    autoGenerate.mutate({ platform });
+  };
+
+  const handleManualGenerate = () => {
+    if (!selectedBook || !selectedChapter) {
+      toast.error("Selecione o livro e o capítulo");
+      return;
+    }
+    toast.info("Gerando postagem... Aguarde 1-2 minutos");
+    manualGenerate.mutate({
+      bookAbbrev: selectedBook,
+      chapter: parseInt(selectedChapter),
+      platform,
+    });
+  };
+
+  const isGenerating = autoGenerate.isPending || manualGenerate.isPending;
+
+  // Obter número de capítulos do livro selecionado
+  const selectedBookData = books?.find(b => b.abbrev === selectedBook);
+  const chapters = selectedBookData ? getChapterCount(selectedBook) : 0;
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+        <Loader2 className="w-8 h-8 animate-spin text-white" />
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white">
+      {/* Header */}
+      <header className="p-4 md:p-6 border-b border-white/10">
+        <div className="container mx-auto flex items-center justify-between">
+          <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2">
+            <BookOpen className="w-6 h-6" />
+            Gerador de Carroséis Bíblicos
+          </h1>
+          {isAuthenticated ? (
+            <span className="text-sm text-white/70">Olá, {user?.name || "Usuário"}</span>
+          ) : (
+            <Button asChild variant="outline" className="border-white/20 text-white hover:bg-white/10">
+              <a href={getLoginUrl()}>Entrar</a>
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="container mx-auto p-4 md:p-6">
+        {!isAuthenticated ? (
+          <Card className="max-w-md mx-auto mt-20 bg-white/5 border-white/10">
+            <CardHeader className="text-center">
+              <CardTitle className="text-white">Bem-vindo!</CardTitle>
+              <CardDescription className="text-white/70">
+                Faça login para começar a criar carroséis bíblicos incríveis.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-center">
+              <Button asChild className="bg-purple-600 hover:bg-purple-700">
+                <a href={getLoginUrl()}>Fazer Login</a>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="max-w-2xl mx-auto space-y-6 mt-8">
+            {/* Seleção de Plataforma */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader>
+                <CardTitle className="text-white text-lg">Plataforma</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Select value={platform} onValueChange={(v) => setPlatform(v as "instagram" | "tiktok")}>
+                  <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="instagram">Instagram (4:5)</SelectItem>
+                    <SelectItem value="tiktok">TikTok (9:16)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </CardContent>
+            </Card>
+
+            {/* Geração Automática */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-yellow-400" />
+                  Geração Automática
+                </CardTitle>
+                <CardDescription className="text-white/70">
+                  O sistema escolhe um trecho popular da Bíblia e gera o carrossel automaticamente.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  onClick={handleAutoGenerate}
+                  disabled={isGenerating}
+                  className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold py-6 text-lg"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Gerando...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-5 h-5 mr-2" />
+                      Gerar Postagem Automática
+                    </>
+                  )}
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Geração Manual */}
+            <Card className="bg-white/5 border-white/10">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-blue-400" />
+                  Escolher Versículos
+                </CardTitle>
+                <CardDescription className="text-white/70">
+                  Selecione o livro e capítulo que deseja transformar em carrossel.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {!showManual ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowManual(true)}
+                    className="w-full border-white/20 text-white hover:bg-white/10"
+                  >
+                    Escolher Manualmente
+                  </Button>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-sm text-white/70 mb-2 block">Livro</label>
+                        <Select value={selectedBook} onValueChange={setSelectedBook}>
+                          <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-60">
+                            {books?.map((book) => (
+                              <SelectItem key={book.id} value={book.abbrev}>
+                                {book.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <label className="text-sm text-white/70 mb-2 block">Capítulo</label>
+                        <Select 
+                          value={selectedChapter} 
+                          onValueChange={setSelectedChapter}
+                          disabled={!selectedBook}
+                        >
+                          <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-60">
+                            {Array.from({ length: chapters }, (_, i) => (
+                              <SelectItem key={i + 1} value={String(i + 1)}>
+                                Capítulo {i + 1}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <Button
+                      onClick={handleManualGenerate}
+                      disabled={isGenerating || !selectedBook || !selectedChapter}
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-6"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                          Gerando...
+                        </>
+                      ) : (
+                        <>
+                          <BookOpen className="w-5 h-5 mr-2" />
+                          Gerar Carrossel
+                        </>
+                      )}
+                    </Button>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </main>
     </div>
   );
+}
+
+// Função auxiliar para obter número de capítulos de cada livro
+function getChapterCount(abbrev: string): number {
+  const chapters: Record<string, number> = {
+    gn: 50, ex: 40, lv: 27, nm: 36, dt: 34, js: 24, jz: 21, rt: 4,
+    "1sm": 31, "2sm": 24, "1rs": 22, "2rs": 25, "1cr": 29, "2cr": 36,
+    ed: 10, ne: 13, et: 10, jó: 42, sl: 150, pv: 31, ec: 12, ct: 8,
+    is: 66, jr: 52, lm: 5, ez: 48, dn: 12, os: 14, jl: 3, am: 9,
+    ob: 1, jn: 4, mq: 7, na: 3, hc: 3, sf: 3, ag: 2, zc: 14, ml: 4,
+    mt: 28, mc: 16, lc: 24, jo: 21, at: 28, rm: 16, "1co": 16, "2co": 13,
+    gl: 6, ef: 6, fp: 4, cl: 4, "1ts": 5, "2ts": 3, "1tm": 6, "2tm": 4,
+    tt: 3, fm: 1, hb: 13, tg: 5, "1pe": 5, "2pe": 3, "1jo": 5, "2jo": 1,
+    "3jo": 1, jd: 1, ap: 22,
+  };
+  return chapters[abbrev] || 1;
 }

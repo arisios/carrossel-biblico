@@ -1,0 +1,15 @@
+{
+  "query": "SELECT JSON_EXTRACT(data, '$.background') as background, JSON_EXTRACT(data, '$.elements[0].y') as bodyY, JSON_EXTRACT(data, '$.elements[1].y') as subtitleY FROM slides WHERE projectId = 3 LIMIT 1",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user jBC2ktSCzeC14Eh.1cee0ad4be17 --database EMaysmqm3qaqq6VwEVs5vb --execute SELECT JSON_EXTRACT(data, '$.background') as background, JSON_EXTRACT(data, '$.elements[0].y') as bodyY, JSON_EXTRACT(data, '$.elements[1].y') as subtitleY FROM slides WHERE projectId = 3 LIMIT 1",
+  "rows": [
+    {
+      "background": "{\"brightness\": 100, \"contrast\": 100, \"type\": \"color\", \"value\": \"#1e3a8a\"}",
+      "bodyY": "40",
+      "subtitleY": "85"
+    }
+  ],
+  "messages": [],
+  "stdout": "background\tbodyY\tsubtitleY\n{\"brightness\": 100, \"contrast\": 100, \"type\": \"color\", \"value\": \"#1e3a8a\"}\t40\t85\n",
+  "stderr": "",
+  "execution_time_ms": 498
+}
