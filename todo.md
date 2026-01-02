@@ -90,3 +90,16 @@
 - [x] Adicionar seletor de quantidade na Home (automática e manual)
 - [x] Adicionar delay de 2 segundos entre gerações
 - [x] Criar testes para validar funcionalidade
+
+## Fase 14: Transformação em PWA
+- [x] Criar manifest.json com metadados completos
+- [x] Implementar Service Worker com estratégia offline-first
+- [x] Gerar ícones PWA em múltiplos tamanhos (72-512px)
+- [x] Adicionar meta tags para iOS e Android
+- [x] Configurar theme color (#6d28d9)
+- [x] Implementar cache strategy (Cache First + Network First)
+- [x] Adicionar suporte a Background Sync
+- [x] Configurar Push Notifications
+- [x] Adicionar shortcuts para ações rápidas
+- [x] Implementar install prompt
+- [x] Criar testes para validação PWA
