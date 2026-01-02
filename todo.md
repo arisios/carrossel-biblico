@@ -80,3 +80,13 @@
 - [x] Remover sonner e substituir por alert simples
 - [x] Testar página Home sem erros
 - [x] Validar funcionamento completo
+
+## Fase 13: Ajustes de Verso e Geração Múltipla
+- [x] Reduzir tamanho da fonte do verso (de 24px para 16px)
+- [x] Mover referência para rodapé (y=445)
+- [x] Reduzir tamanho da fonte da referência (de 20px para 14px)
+- [x] Adicionar opção de editar verso no Editor
+- [x] Implementar geração de múltiplos carroséis (1-5)
+- [x] Adicionar seletor de quantidade na Home (automática e manual)
+- [x] Adicionar delay de 2 segundos entre gerações
+- [x] Criar testes para validar funcionalidade

@@ -15,6 +15,8 @@ export default function Home() {
   const [selectedBook, setSelectedBook] = useState<string>("");
   const [selectedChapter, setSelectedChapter] = useState<string>("");
   const [showManual, setShowManual] = useState(false);
+  const [autoGenCount, setAutoGenCount] = useState<number>(1);
+  const [manualGenCount, setManualGenCount] = useState<number>(1);
 
   // Buscar livros da Bíblia
   const { data: books } = trpc.bible.getBooks.useQuery({ version: "nvi" });
@@ -40,18 +42,26 @@ export default function Home() {
   });
 
   const handleAutoGenerate = () => {
-    autoGenerate.mutate({ platform });
+    for (let i = 0; i < autoGenCount; i++) {
+      setTimeout(() => {
+        autoGenerate.mutate({ platform });
+      }, i * 2000);
+    }
   };
 
   const handleManualGenerate = () => {
     if (!selectedBook || !selectedChapter) {
       return;
     }
-    manualGenerate.mutate({
-      bookAbbrev: selectedBook,
-      chapter: parseInt(selectedChapter),
-      platform,
-    });
+    for (let i = 0; i < manualGenCount; i++) {
+      setTimeout(() => {
+        manualGenerate.mutate({
+          bookAbbrev: selectedBook,
+          chapter: parseInt(selectedChapter),
+          platform,
+        });
+      }, i * 2000);
+    }
   };
 
   const isGenerating = autoGenerate.isPending || manualGenerate.isPending;
@@ -135,6 +145,21 @@ export default function Home() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                <div>
+                  <label className="text-sm text-white/70 mb-2 block">Quantos carrosséis gerar?</label>
+                  <Select value={String(autoGenCount)} onValueChange={(v) => setAutoGenCount(parseInt(v))}>
+                    <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[1, 2, 3, 4, 5].map((num) => (
+                        <SelectItem key={num} value={String(num)}>
+                          {num} {num === 1 ? "carrossel" : "carrosséis"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <Button
                   onClick={handleAutoGenerate}
                   disabled={isGenerating}
@@ -212,6 +237,21 @@ export default function Home() {
                           </SelectContent>
                         </Select>
                       </div>
+                    </div>
+                    <div>
+                      <label className="text-sm text-white/70 mb-2 block">Quantos carrosséis gerar?</label>
+                      <Select value={String(manualGenCount)} onValueChange={(v) => setManualGenCount(parseInt(v))}>
+                        <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[1, 2, 3, 4, 5].map((num) => (
+                            <SelectItem key={num} value={String(num)}>
+                              {num} {num === 1 ? "carrossel" : "carrosséis"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <Button
                       onClick={handleManualGenerate}
