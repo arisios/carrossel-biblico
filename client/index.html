@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="en">
-
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -14,13 +13,7 @@
     <link rel="apple-touch-icon" href="/icon-192x192.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>Gerador de Carroséis Bíblicos</title>    
-    <!-- THIS IS THE START OF A COMMENT BLOCK, BLOCK TO BE DELETED: Google Fonts here, example:
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    THIS IS THE END OF A COMMENT BLOCK, BLOCK TO BE DELETED -->
   </head>
-
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
@@ -29,26 +22,33 @@
       src="%VITE_ANALYTICS_ENDPOINT%/umami"
       data-website-id="%VITE_ANALYTICS_WEBSITE_ID%"></script>
     <script>
-      // Service Worker PWA v4 - Network First
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(registration => {
-              console.log('SW registrado:', registration.scope);
-              // Verificar atualizações
-              registration.addEventListener('updatefound', () => {
-                const newWorker = registration.installing;
-                newWorker.addEventListener('statechange', () => {
-                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                    console.log('Nova versão disponível!');
-                  }
-                });
-              });
-            })
-            .catch(err => console.log('SW falhou:', err));
-        });
-      }
+      // DESABILITAR SERVICE WORKER E LIMPAR TODO CACHE
+      // Isso resolve o erro NotFoundError: removeChild
+      (async function() {
+        try {
+          // 1. Desregistrar TODOS os Service Workers
+          if ('serviceWorker' in navigator) {
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            for (const registration of registrations) {
+              await registration.unregister();
+              console.log('[Cache] Service Worker desregistrado');
+            }
+          }
+          
+          // 2. Limpar TODOS os caches
+          if ('caches' in window) {
+            const cacheNames = await caches.keys();
+            for (const cacheName of cacheNames) {
+              await caches.delete(cacheName);
+              console.log('[Cache] Cache deletado:', cacheName);
+            }
+          }
+          
+          console.log('[Cache] Limpeza completa!');
+        } catch (error) {
+          console.error('[Cache] Erro na limpeza:', error);
+        }
+      })();
     </script>
   </body>
-
 </html>

@@ -28,3 +28,11 @@
 - [ ] Exportar como PDF
 - [ ] Preview em tempo real
 - [ ] Notificações push quando geração terminar
+
+## Bugs em Investigação
+- [ ] Erro NotFoundError removeChild - aparece após download de projetos (investigação completa necessária)
+
+## Correções Implementadas
+- [x] Desabilitar Service Worker completamente
+- [x] Adicionar script para limpar cache ao carregar
+- [x] Botão de deletar imagens já existe no banco de imagens
