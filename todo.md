@@ -36,3 +36,7 @@
 - [x] Desabilitar Service Worker completamente
 - [x] Adicionar script para limpar cache ao carregar
 - [x] Botão de deletar imagens já existe no banco de imagens
+
+## Features Implementadas (Prompts)
+- [x] Primeiro slide com close/retrato chamativo de Jesus/Deus/figura bíblica
+- [x] Contexto bíblico CRISTÃO explícito em todos os prompts (DEUS, JESUS, ESPÍRITO SANTO)

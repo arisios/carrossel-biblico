@@ -33,8 +33,8 @@ export const slideImagesRouter = router({
       if (!db) throw new Error("Database not available");
       
       try {
-        // Gerar imagem com IA
-        const prompt = `Cena cinematográfica de alta qualidade, 8K, profissional, baseada no tema bíblico: "${input.verseText}". SEM TEXTO, SEM PALAVRAS, SEM LETRAS. Estilo cinematográfico épico, iluminação cinematográfica profissional, cores cinematográficas, atmosfera dramática e reverente, composição visual impactante, profundidade cinematográfica, qualidade de filme blockbuster.`;
+        // Gerar imagem com IA - Contexto bíblico explícito
+        const prompt = `PAISAGEM BÍBLICA cinematográfica de alta qualidade, 8K, profissional. Cena do Oriente Médio antigo - Israel, Jerusalém, deserto, Mar da Galileia, oliveiras, vinhedos. Contexto BÍBLICO CRISTÃO explícito - DEUS, JESUS, terra santa, presença divina. Baseado em: "${input.verseText}". SEM TEXTO, SEM PALAVRAS, SEM LETRAS. Estilo cinematográfico épico, iluminação dourada divina, cores quentes e celestiais, atmosfera sagrada e reverente, composição visual impactante.`;
         
         const { url: imageUrl } = await generateImage({ prompt });
         
@@ -154,29 +154,8 @@ export const slideImagesRouter = router({
       if (!db) throw new Error("Database not available");
       
       try {
-        // Template bíblico baseado nas lições aprendidas
-        const BIBLICAL_STYLE = `
-STYLE: Biblical art meets modern photography
-- Warm, golden lighting suggesting divine presence
-- Majestic landscapes (Israel, Middle East inspired)
-- Human figures in flowing robes when appropriate
-- Nature elements: olive trees, vineyards, desert, sea
-
-MOOD: Sacred, reverent, hopeful, peaceful
-
-COLOR PALETTE:
-- Golds and ambers (divine light)
-- Deep blues (sky, water)
-- Earth tones (sand, stone)
-- Soft greens (life, growth)
-
-FORBIDDEN:
-- Modern clothing or technology
-- Text, watermarks, logos
-- Dark, depressing, scary imagery
-`;
-        
-        const prompt = `${input.verseText}\n\n${BIBLICAL_STYLE}`;
+        // Template bíblico com contexto CRISTÃO explícito
+        const prompt = `PAISAGEM BÍBLICA cinematográfica de alta qualidade, 8K, profissional. Cena do Oriente Médio antigo - Israel, Jerusalém, deserto, Mar da Galileia, oliveiras, vinhedos. Contexto BÍBLICO CRISTÃO explícito - DEUS, JESUS, ESPÍRITO SANTO, terra santa, presença divina. Baseado em: "${input.verseText}". SEM TEXTO, SEM PALAVRAS, SEM LETRAS. Estilo cinematográfico épico, iluminação dourada divina, cores quentes douradas e celestiais, atmosfera sagrada e reverente, composição visual impactante, profundidade espiritual.`;
         
         const { url: imageUrl } = await generateImage({ prompt });
         

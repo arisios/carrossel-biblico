@@ -396,8 +396,14 @@ async function generateSlides(
       : `${bookName} ${chapter}:${group[0].verse}-${group[group.length - 1].verse}`;
 
     try {
-      // Gerar imagem com IA
-      const prompt = `Cena cinematográfica de alta qualidade, 8K, profissional, baseada no tema bíblico: "${verseText}". SEM TEXTO, SEM PALAVRAS, SEM LETRAS. Estilo cinematográfico épico, iluminação cinematográfica profissional, cores cinematográficas, atmosfera dramática e reverente, composição visual impactante, profundidade cinematográfica, qualidade de filme blockbuster.`;
+      // Gerar imagem com IA - Primeiro slide é close/retrato, demais são paisagens
+      const isFirstSlide = i === 0;
+      
+      const promptFirstSlide = `RETRATO CINEMATOGRÁFICO em close-up de Jesus Cristo ou figura bíblica sagrada, 8K, qualidade de arte sacra renascentista moderna. Rosto sereno e divino, olhar compassivo e amoroso, iluminação dourada celestial, auréola sutil de luz. Contexto BÍBLICO CRISTÃO explícito - DEUS, JESUS, ESPÍRITO SANTO. Baseado em: "${verseText}". SEM TEXTO, SEM PALAVRAS, SEM LETRAS. Estilo: pintura sacra clássica encontra fotografia cinematográfica, cores quentes douradas e celestiais, profundidade espiritual, impacto emocional forte.`;
+      
+      const promptOtherSlides = `PAISAGEM BÍBLICA cinematográfica de alta qualidade, 8K, profissional. Cena do Oriente Médio antigo - Israel, Jerusalém, deserto, Mar da Galileia, oliveiras, vinhedos. Contexto BÍBLICO CRISTÃO explícito - terra santa, presença divina. Baseado em: "${verseText}". SEM TEXTO, SEM PALAVRAS, SEM LETRAS. Estilo cinematográfico épico, iluminação dourada divina, cores quentes e celestiais, atmosfera sagrada e reverente, composição visual impactante.`;
+      
+      const prompt = isFirstSlide ? promptFirstSlide : promptOtherSlides;
       
       const { url: imageUrl } = await generateImage({
         prompt,
