@@ -74,3 +74,9 @@
 - [x] Inicializar valores automaticamente ao selecionar elemento
 - [x] Salvar todos os parâmetros no banco de dados
 - [x] Criar testes unitários para validação
+
+## Fase 12: Correção de Erro NotFoundError
+- [x] Identificar causa do erro (sonner library)
+- [x] Remover sonner e substituir por alert simples
+- [x] Testar página Home sem erros
+- [x] Validar funcionamento completo

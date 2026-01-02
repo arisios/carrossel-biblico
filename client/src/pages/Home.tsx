@@ -4,7 +4,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { trpc } from "@/lib/trpc";
 import { getLoginUrl } from "@/const";
-import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useState } from "react";
 import { Loader2, Sparkles, BookOpen } from "lucide-react";
@@ -23,22 +22,20 @@ export default function Home() {
   // Mutação para geração automática
   const autoGenerate = trpc.generate.auto.useMutation({
     onSuccess: (data) => {
-      toast.success(`${data.slideCount} slides criados para ${data.bookName} ${data.chapter}!`);
       setLocation(`/editor/${data.projectId}`);
     },
     onError: (error) => {
-      toast.error("Erro ao gerar postagem: " + error.message);
+      alert("Erro ao gerar postagem: " + error.message);
     },
   });
 
   // Mutação para geração manual
   const manualGenerate = trpc.generate.manual.useMutation({
     onSuccess: (data) => {
-      toast.success(`${data.slideCount} slides criados para ${data.bookName} ${data.chapter}!`);
       setLocation(`/editor/${data.projectId}`);
     },
     onError: (error) => {
-      toast.error("Erro ao gerar postagem: " + error.message);
+      alert("Erro ao gerar postagem: " + error.message);
     },
   });
 
