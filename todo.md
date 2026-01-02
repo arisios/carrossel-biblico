@@ -36,3 +36,9 @@
 - [x] Adicionar router TTS no backend
 - [x] Adicionar interface de locução no Editor
 - [x] Testar geração de áudio (funcionando!)
+
+
+## Fase 7: Correção de Erros
+- [x] Remover integração com ElevenLabs
+- [x] Corrigir erro NotFoundError no Home.tsx
+- [x] Testar geração de carrosséis (funcionando!)

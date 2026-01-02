@@ -7,7 +7,7 @@ import { getLoginUrl } from "@/const";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useState } from "react";
-import { Loader2, Sparkles, BookOpen, Download } from "lucide-react";
+import { Loader2, Sparkles, BookOpen } from "lucide-react";
 
 export default function Home() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
@@ -43,16 +43,13 @@ export default function Home() {
   });
 
   const handleAutoGenerate = () => {
-    toast.info("Gerando postagem... Aguarde 1-2 minutos");
     autoGenerate.mutate({ platform });
   };
 
   const handleManualGenerate = () => {
     if (!selectedBook || !selectedChapter) {
-      toast.error("Selecione o livro e o capítulo");
       return;
     }
-    toast.info("Gerando postagem... Aguarde 1-2 minutos");
     manualGenerate.mutate({
       bookAbbrev: selectedBook,
       chapter: parseInt(selectedChapter),
