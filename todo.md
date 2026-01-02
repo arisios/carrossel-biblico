@@ -56,3 +56,21 @@
 - [x] Remover todas as referências a sonner do Editor.tsx
 - [x] Limpar cache completamente
 - [x] Resetar servidor
+
+
+## Fase 10: Sistema Completo de Gerenciamento de Imagens
+- [ ] Atualizar schema para armazenar histórico de imagens por slide
+- [ ] Melhorar prompt (sem texto, cinematográfico, alta qualidade)
+- [ ] Ajustar posicionamento do texto (reduzir tamanho, mover para rodapé)
+- [ ] Implementar interface de gerenciamento de imagens
+- [ ] Adicionar botão para gerar nova imagem por slide
+- [ ] Permitir selecionar qual imagem usar em cada slide
+- [ ] Testar sistema completo
+
+## Fase 11: Controles de Edição Avançados
+- [x] Adicionar controles de posição X/Y para elementos de texto
+- [x] Adicionar controles de sombra (cor, blur, offset X/Y)
+- [x] Adicionar controles de stroke/contorno (cor, largura)
+- [x] Inicializar valores automaticamente ao selecionar elemento
+- [x] Salvar todos os parâmetros no banco de dados
+- [x] Criar testes unitários para validação

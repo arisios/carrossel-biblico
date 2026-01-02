@@ -9,11 +9,13 @@ import { projects, slides, slideImages, bibleBooks, bibleVerses, SlideData, Slid
 import { getVersesFromChapter, getBooks, getRandomChapter, getBookInfo } from "./bibleDb";
 import { generateImage } from "./_core/imageGeneration";
 import { generateSpeech, listVoices, getUsage, VOICES } from "./elevenLabsTTS";
+import { slideImagesRouter } from "./routers-slideimages";
 import { ENV } from "./_core/env";
 import { eq, and } from "drizzle-orm";
 
 export const appRouter = router({
   system: systemRouter,
+  slideImages: slideImagesRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
@@ -276,7 +278,7 @@ async function generateSlides(
 
     try {
       // Gerar imagem com IA
-      const prompt = `Imagem bíblica emocionante, cinematográfica e inspiradora baseada no versículo: "${verseText}". Estilo fotográfico profissional, iluminação dourada dramática, paisagem majestosa, atmosfera reverente e pacífica, cores quentes, raios de luz divina.`;
+      const prompt = `Cena cinematográfica de alta qualidade, 8K, profissional, baseada no tema bíblico: "${verseText}". SEM TEXTO, SEM PALAVRAS, SEM LETRAS. Estilo cinematográfico épico, iluminação cinematográfica profissional, cores cinematográficas, atmosfera dramática e reverente, composição visual impactante, profundidade cinematográfica, qualidade de filme blockbuster.`;
       
       const { url: imageUrl } = await generateImage({
         prompt,
@@ -303,10 +305,10 @@ async function generateSlides(
             role: "body",
             content: verseText,
             x: 15,
-            y: 40,
+            y: 60,
             width: 350,
-            height: 350,
-            fontSize: 36,
+            height: 280,
+            fontSize: 24,
             fontFamily: "Inter",
             fontWeight: "bold",
             color: "#FFFFFF",
@@ -332,9 +334,9 @@ async function generateSlides(
             role: "subtitle",
             content: verseRef,
             x: 15,
-            y: 410,
+            y: 430,
             width: 350,
-            height: 40,
+            height: 30,
             fontSize: 20,
             fontFamily: "Inter",
             fontWeight: "600",
@@ -357,19 +359,19 @@ async function generateSlides(
         ],
       };
 
-      await db.insert(slides).values({
+      const slideResult = await db.insert(slides).values({
         projectId,
         order: i + 1,
         data: slideData,
         verseReference: `${verseRef} (NVI)`,
-      });
+      }) as any;
 
-      // Salvar imagem no banco
-      if (imageUrl) {
+      // Salvar imagem no banco com slideId correto
+      if (imageUrl && slideResult.insertId) {
         await db.insert(slideImages).values({
-          slideId: i + 1, // Temporário, será atualizado
+          slideId: slideResult.insertId,
           imageUrl,
-          fileKey: `generated/${Date.now()}.png`,
+          fileKey: `generated/${Date.now()}-${i}.png`,
           isActive: true,
         });
       }

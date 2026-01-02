@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import { useParams, useLocation } from "wouter";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Loader2, Download, ChevronLeft, ChevronRight, Home, Image as ImageIcon } from "lucide-react";
+import { Loader2, Download, ChevronLeft, ChevronRight, Home, Image as ImageIcon, Trash2, Zap } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { SlideData, SlideElement } from "../../../drizzle/schema";
 
@@ -137,6 +137,22 @@ export default function Editor() {
   const [editMarginRight, setEditMarginRight] = useState(0);
   const [editLineHeight, setEditLineHeight] = useState(1);
   const [editLetterSpacing, setEditLetterSpacing] = useState(0);
+  
+  // Controles avançados
+  const [editX, setEditX] = useState(0);
+  const [editY, setEditY] = useState(0);
+  const [editShadow, setEditShadow] = useState(false);
+  const [editShadowColor, setEditShadowColor] = useState("#000000");
+  const [editShadowBlur, setEditShadowBlur] = useState(12);
+  const [editShadowOffsetX, setEditShadowOffsetX] = useState(2);
+  const [editShadowOffsetY, setEditShadowOffsetY] = useState(2);
+  const [editStroke, setEditStroke] = useState(false);
+  const [editStrokeColor, setEditStrokeColor] = useState("#000000");
+  const [editStrokeWidth, setEditStrokeWidth] = useState(0);
+  
+  // Estados para gerenciamento de imagens
+  const [showImageBank, setShowImageBank] = useState(false);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
 
   const projectId = parseInt(id || "0");
 
@@ -156,11 +172,39 @@ export default function Editor() {
   const currentSlideData = slides?.[currentSlide];
   const platform = project?.platform || "instagram";
 
+  // Buscar imagens do slide atual
+  const { data: slideImagesData, isLoading: imagesLoading } = trpc.slideImages.getBySlide.useQuery(
+    { slideId: currentSlideData?.id || 0 },
+    { enabled: currentSlideData?.id ? true : false }
+  );
+
   // Mutation para atualizar slide
   const updateSlideMutation = trpc.projects.updateSlide.useMutation({
     onSuccess: () => {
       // Recarregar slides
       trpc.useUtils().projects.getSlides.invalidate();
+    },
+  });
+
+  // Mutation para gerar e adicionar imagem
+  const generateImageMutation = trpc.slideImages.generateAndAdd.useMutation({
+    onSuccess: () => {
+      trpc.useUtils().slideImages.getBySlide.invalidate();
+    },
+  });
+
+  // Mutation para selecionar imagem ativa
+  const setActiveImageMutation = trpc.slideImages.setActive.useMutation({
+    onSuccess: () => {
+      trpc.useUtils().slideImages.getBySlide.invalidate();
+      trpc.useUtils().projects.getSlides.invalidate();
+    },
+  });
+
+  // Mutation para deletar imagem
+  const deleteImageMutation = trpc.slideImages.delete.useMutation({
+    onSuccess: () => {
+      trpc.useUtils().slideImages.getBySlide.invalidate();
     },
   });
 
@@ -181,6 +225,16 @@ export default function Editor() {
         marginRight: editMarginRight,
         lineHeight: editLineHeight,
         letterSpacing: editLetterSpacing,
+        x: editX,
+        y: editY,
+        shadow: editShadow,
+        shadowColor: editShadowColor,
+        shadowBlur: editShadowBlur,
+        shadowOffsetX: editShadowOffsetX,
+        shadowOffsetY: editShadowOffsetY,
+        textStroke: editStroke,
+        textStrokeColor: editStrokeColor,
+        textStrokeWidth: editStrokeWidth,
       };
     }
     
@@ -192,6 +246,63 @@ export default function Editor() {
     });
     
     setEditingElementIndex(null);
+  };
+
+  // Função para gerar imagem
+  const handleGenerateImage = async () => {
+    if (!currentSlideData) return;
+    
+    const data = currentSlideData.data as SlideData;
+    const bodyElement = data.elements?.find(el => el.role === "body");
+    const verseText = bodyElement?.content || "";
+    
+    if (!verseText) {
+      alert("Nenhum texto de versículo encontrado");
+      return;
+    }
+    
+    setIsGeneratingImage(true);
+    try {
+      await generateImageMutation.mutateAsync({
+        slideId: currentSlideData.id,
+        verseText,
+      });
+    } catch (error) {
+      console.error("Erro ao gerar imagem:", error);
+      alert("Erro ao gerar imagem");
+    } finally {
+      setIsGeneratingImage(false);
+    }
+  };
+
+  // Função para selecionar imagem ativa
+  const handleSelectImage = async (imageId: number) => {
+    if (!currentSlideData) return;
+    
+    try {
+      await setActiveImageMutation.mutateAsync({
+        slideId: currentSlideData.id,
+        imageId,
+      });
+    } catch (error) {
+      console.error("Erro ao selecionar imagem:", error);
+      alert("Erro ao selecionar imagem");
+    }
+  };
+
+  // Função para deletar imagem
+  const handleDeleteImage = async (imageId: number) => {
+    if (!currentSlideData) return;
+    
+    try {
+      await deleteImageMutation.mutateAsync({
+        imageId,
+        slideId: currentSlideData.id,
+      });
+    } catch (error) {
+      console.error("Erro ao deletar imagem:", error);
+      alert("Erro ao deletar imagem");
+    }
   };
 
   // Pré-carregar todas as imagens de fundo
@@ -480,6 +591,84 @@ export default function Editor() {
               </Button>
             </div>
 
+            {/* Botão Banco de Imagens */}
+            <Button
+              onClick={() => setShowImageBank(!showImageBank)}
+              className="w-full mt-4 bg-blue-600 hover:bg-blue-700"
+            >
+              <ImageIcon className="w-4 h-4 mr-2" />
+              {showImageBank ? "Fechar" : "Banco de Imagens"}
+            </Button>
+
+            {/* Banco de Imagens */}
+            {showImageBank && (
+              <Card className="bg-white/5 border-white/10 p-4 mt-4">
+                <h3 className="font-semibold mb-3">Imagens do Slide</h3>
+                
+                {/* Botão Gerar Nova Imagem */}
+                <Button
+                  onClick={handleGenerateImage}
+                  disabled={isGeneratingImage || generateImageMutation.isPending}
+                  className="w-full mb-3 bg-purple-600 hover:bg-purple-700"
+                >
+                  {isGeneratingImage || generateImageMutation.isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Gerando...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="w-4 h-4 mr-2" />
+                      Gerar Nova Imagem
+                    </>
+                  )}
+                </Button>
+
+                {/* Lista de Imagens */}
+                {imagesLoading ? (
+                  <div className="flex justify-center py-4">
+                    <Loader2 className="w-6 h-6 animate-spin text-white/50" />
+                  </div>
+                ) : slideImagesData && slideImagesData.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {slideImagesData.map((img) => (
+                      <div
+                        key={img.id}
+                        className={`p-2 rounded-lg border transition-all ${
+                          img.isActive
+                            ? "border-green-500 bg-green-500/20"
+                            : "border-white/20 bg-white/5 hover:bg-white/10"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            onClick={() => handleSelectImage(img.id)}
+                            className="flex-1 text-left text-sm hover:text-purple-400"
+                          >
+                            <div className="text-xs text-white/70">
+                              {img.isActive ? "✓ Ativa" : "Selecionar"}
+                            </div>
+                          </button>
+                          {!img.isActive && (
+                            <Button
+                              onClick={() => handleDeleteImage(img.id)}
+                              disabled={deleteImageMutation.isPending}
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-white/70 hover:text-red-400"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-white/50">Nenhuma imagem gerada ainda</p>
+                )}
+              </Card>
+            )}
           </Card>
 
           {/* Painel de Edição de Texto */}
@@ -502,6 +691,16 @@ export default function Editor() {
                           setEditMarginRight(element.marginRight || 0);
                           setEditLineHeight(element.lineHeight || 1);
                           setEditLetterSpacing(element.letterSpacing || 0);
+                          setEditX(element.x || 0);
+                          setEditY(element.y || 0);
+                          setEditShadow(element.shadow || false);
+                          setEditShadowColor(element.shadowColor || "#000000");
+                          setEditShadowBlur(element.shadowBlur || 12);
+                          setEditShadowOffsetX(element.shadowOffsetX || 2);
+                          setEditShadowOffsetY(element.shadowOffsetY || 2);
+                          setEditStroke(element.textStroke || false);
+                          setEditStrokeColor(element.textStrokeColor || "#000000");
+                          setEditStrokeWidth(element.textStrokeWidth || 0);
                         }}
                         className="text-sm font-medium text-white mb-2 hover:text-purple-400"
                       >
@@ -580,10 +779,30 @@ export default function Editor() {
                               />
                             </div>
                           </div>
+                          
+                          {/* Controles Avançados */}
+                          <div className="border-t border-white/20 pt-2 mt-2">
+                            <p className="text-xs text-white/50 mb-2">Avançado</p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="text-white/70 block mb-1 text-xs">Pos X</label>
+                                <input type="number" value={editX} onChange={(e) => setEditX(parseInt(e.target.value))} className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs" />
+                              </div>
+                              <div>
+                                <label className="text-white/70 block mb-1 text-xs">Pos Y</label>
+                                <input type="number" value={editY} onChange={(e) => setEditY(parseInt(e.target.value))} className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs" />
+                              </div>
+                            </div>
+                            <label className="text-white/70 block mb-1 text-xs mt-2 flex items-center">
+                              <input type="checkbox" checked={editShadow} onChange={(e) => setEditShadow(e.target.checked)} className="mr-2" />
+                              Sombra
+                            </label>
+                          </div>
+                          
                           <Button 
                             onClick={handleSaveTextEdit}
                             disabled={updateSlideMutation.isPending}
-                            className="w-full bg-purple-600 hover:bg-purple-700 text-xs h-8"
+                            className="w-full bg-purple-600 hover:bg-purple-700 text-xs h-8 mt-2"
                           >
                             {updateSlideMutation.isPending ? "Salvando..." : "Salvar"}
                           </Button>
