@@ -104,6 +104,125 @@ export const appRouter = router({
         
         return { success: true };
       }),
+
+    // Listar projetos com thumbnail do primeiro slide
+    listWithThumbnails: protectedProcedure.query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) return [];
+      
+      // Buscar projetos do usuário
+      const userProjects = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.userId, ctx.user.id))
+        .orderBy(projects.createdAt);
+      
+      // Para cada projeto, buscar o primeiro slide para thumbnail
+      const projectsWithThumbnails = await Promise.all(
+        userProjects.map(async (project) => {
+          const [firstSlide] = await db
+            .select()
+            .from(slides)
+            .where(eq(slides.projectId, project.id))
+            .orderBy(slides.order)
+            .limit(1);
+          
+          let thumbnail = null;
+          if (firstSlide && firstSlide.data) {
+            const slideData = firstSlide.data as SlideData;
+            if (slideData.background?.type === 'image') {
+              thumbnail = slideData.background.value;
+            }
+          }
+          
+          // Contar slides
+          const slideCount = await db
+            .select()
+            .from(slides)
+            .where(eq(slides.projectId, project.id));
+          
+          return {
+            ...project,
+            thumbnail,
+            slideCount: slideCount.length,
+          };
+        })
+      );
+      
+      return projectsWithThumbnails.reverse(); // Mais recentes primeiro
+    }),
+
+    // Duplicar projeto para reutilização
+    duplicate: protectedProcedure
+      .input(z.object({ projectId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("Database not available");
+        
+        // Buscar projeto original
+        const [originalProject] = await db
+          .select()
+          .from(projects)
+          .where(and(eq(projects.id, input.projectId), eq(projects.userId, ctx.user.id)))
+          .limit(1);
+        
+        if (!originalProject) {
+          throw new Error("Projeto não encontrado");
+        }
+        
+        // Criar novo projeto
+        const [newProjectResult] = await db.insert(projects).values({
+          userId: ctx.user.id,
+          name: `${originalProject.name} (cópia)`,
+          platform: originalProject.platform,
+        });
+        
+        const newProjectId = newProjectResult.insertId;
+        
+        // Copiar slides
+        const originalSlides = await db
+          .select()
+          .from(slides)
+          .where(eq(slides.projectId, input.projectId))
+          .orderBy(slides.order);
+        
+        for (const slide of originalSlides) {
+          await db.insert(slides).values({
+            projectId: newProjectId,
+            order: slide.order,
+            data: slide.data,
+          });
+        }
+        
+        return { newProjectId };
+      }),
+
+    // Deletar projeto
+    delete: protectedProcedure
+      .input(z.object({ projectId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("Database not available");
+        
+        // Verificar se o projeto pertence ao usuário
+        const [project] = await db
+          .select()
+          .from(projects)
+          .where(and(eq(projects.id, input.projectId), eq(projects.userId, ctx.user.id)))
+          .limit(1);
+        
+        if (!project) {
+          throw new Error("Projeto não encontrado");
+        }
+        
+        // Deletar slides primeiro
+        await db.delete(slides).where(eq(slides.projectId, input.projectId));
+        
+        // Deletar projeto
+        await db.delete(projects).where(eq(projects.id, input.projectId));
+        
+        return { success: true };
+      }),
   }),
 
   // Router de geracao

@@ -19,8 +19,12 @@
 - [x] Erro de sintaxe no routers-slideimages.ts
 - [x] Cache do Service Worker causando erros
 
+## Features Implementadas (Nova Versão)
+- [x] Reativar PWA com Service Worker Network First
+- [x] Histórico de projetos na Home (com thumbnails)
+- [x] Interface de reutilização de projetos (editar, duplicar, deletar)
+
 ## Próximas Features
-- [ ] Histórico de carroséis gerados
 - [ ] Exportar como PDF
 - [ ] Preview em tempo real
 - [ ] Notificações push quando geração terminar

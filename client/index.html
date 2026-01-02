@@ -29,24 +29,24 @@
       src="%VITE_ANALYTICS_ENDPOINT%/umami"
       data-website-id="%VITE_ANALYTICS_WEBSITE_ID%"></script>
     <script>
-      // Service Worker desabilitado temporariamente para debug
-      // Limpar SW existente
+      // Service Worker PWA v4 - Network First
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(registrations => {
-          registrations.forEach(registration => {
-            registration.unregister();
-            console.log('SW removido:', registration);
-          });
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then(registration => {
+              console.log('SW registrado:', registration.scope);
+              // Verificar atualizações
+              registration.addEventListener('updatefound', () => {
+                const newWorker = registration.installing;
+                newWorker.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    console.log('Nova versão disponível!');
+                  }
+                });
+              });
+            })
+            .catch(err => console.log('SW falhou:', err));
         });
-        // Limpar caches
-        if ('caches' in window) {
-          caches.keys().then(names => {
-            names.forEach(name => {
-              caches.delete(name);
-              console.log('Cache removido:', name);
-            });
-          });
-        }
       }
     </script>
   </body>

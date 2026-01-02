@@ -1,46 +1,90 @@
-// Service Worker v3 - Limpar cache e usar Network First
-const CACHE_NAME = 'carrosseis-biblicos-v3';
+// Service Worker v4 - Network First otimizado
+const CACHE_NAME = 'carrosseis-biblicos-v4';
+const STATIC_ASSETS = [
+  '/manifest.json',
+  '/icon-192x192.png',
+  '/icon-512x512.png'
+];
 
 // Instalar Service Worker
 self.addEventListener('install', event => {
-  console.log('[SW] Instalando v3...');
+  console.log('[SW v4] Instalando...');
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => {
+        console.log('[SW v4] Cache aberto');
+        return cache.addAll(STATIC_ASSETS).catch(err => {
+          console.log('[SW v4] Alguns assets não foram cacheados:', err);
+        });
+      })
+  );
   // Forçar ativação imediata
   self.skipWaiting();
 });
 
-// Ativar Service Worker e LIMPAR TODOS os caches antigos
+// Ativar Service Worker e limpar caches antigos
 self.addEventListener('activate', event => {
-  console.log('[SW] Ativando v3...');
+  console.log('[SW v4] Ativando...');
   event.waitUntil(
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(cacheName => {
-          console.log('[SW] Deletando cache:', cacheName);
-          return caches.delete(cacheName);
+          if (cacheName !== CACHE_NAME) {
+            console.log('[SW v4] Deletando cache antigo:', cacheName);
+            return caches.delete(cacheName);
+          }
         })
       );
     }).then(() => {
-      console.log('[SW] Todos os caches limpos!');
+      console.log('[SW v4] Ativado com sucesso!');
       return self.clients.claim();
     })
   );
 });
 
-// Estratégia: SEMPRE Network First (sem cache por enquanto)
+// Estratégia: Network First para tudo
 self.addEventListener('fetch', event => {
-  // Sempre buscar da rede primeiro
+  const { request } = event;
+  const url = new URL(request.url);
+
+  // Ignorar requisições não-GET
+  if (request.method !== 'GET') {
+    return;
+  }
+
+  // Ignorar requisições para outros domínios
+  if (url.origin !== location.origin) {
+    return;
+  }
+
+  // Network First: sempre tenta a rede primeiro
   event.respondWith(
-    fetch(event.request)
+    fetch(request)
       .then(response => {
+        // Se a resposta for válida, cachear uma cópia
+        if (response && response.status === 200 && response.type === 'basic') {
+          const responseToCache = response.clone();
+          caches.open(CACHE_NAME)
+            .then(cache => {
+              cache.put(request, responseToCache);
+            })
+            .catch(() => {});
+        }
         return response;
       })
-      .catch(error => {
-        console.log('[SW] Erro de rede:', error);
-        // Retornar erro genérico se offline
-        return new Response('Offline', { 
-          status: 503,
-          statusText: 'Service Unavailable'
-        });
+      .catch(() => {
+        // Se a rede falhar, tentar o cache
+        return caches.match(request)
+          .then(cachedResponse => {
+            if (cachedResponse) {
+              return cachedResponse;
+            }
+            // Se não houver cache, retornar erro offline
+            if (request.mode === 'navigate') {
+              return caches.match('/');
+            }
+            return new Response('Offline', { status: 503 });
+          });
       })
   );
 });

@@ -6,7 +6,7 @@ import { trpc } from "@/lib/trpc";
 import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import { useState } from "react";
-import { Loader2, Sparkles, BookOpen } from "lucide-react";
+import { Loader2, Sparkles, BookOpen, History, Copy, Trash2, Edit, Image } from "lucide-react";
 
 export default function Home() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
@@ -17,9 +17,16 @@ export default function Home() {
   const [showManual, setShowManual] = useState(false);
   const [autoGenCount, setAutoGenCount] = useState<number>(1);
   const [manualGenCount, setManualGenCount] = useState<number>(1);
+  const [showHistory, setShowHistory] = useState(false);
 
   // Buscar livros da Bíblia
   const { data: books } = trpc.bible.getBooks.useQuery({ version: "nvi" });
+
+  // Buscar histórico de projetos
+  const { data: projectHistory, refetch: refetchHistory } = trpc.projects.listWithThumbnails.useQuery(
+    undefined,
+    { enabled: isAuthenticated }
+  );
 
   // Mutação para geração automática
   const autoGenerate = trpc.generate.auto.useMutation({
@@ -38,6 +45,26 @@ export default function Home() {
     },
     onError: (error) => {
       alert("Erro ao gerar postagem: " + error.message);
+    },
+  });
+
+  // Mutação para duplicar projeto
+  const duplicateProject = trpc.projects.duplicate.useMutation({
+    onSuccess: (data) => {
+      setLocation(`/editor/${data.newProjectId}`);
+    },
+    onError: (error) => {
+      alert("Erro ao duplicar projeto: " + error.message);
+    },
+  });
+
+  // Mutação para deletar projeto
+  const deleteProject = trpc.projects.delete.useMutation({
+    onSuccess: () => {
+      refetchHistory();
+    },
+    onError: (error) => {
+      alert("Erro ao deletar projeto: " + error.message);
     },
   });
 
@@ -61,6 +88,18 @@ export default function Home() {
           platform,
         });
       }, i * 2000);
+    }
+  };
+
+  const handleDuplicate = (projectId: number) => {
+    if (confirm("Deseja criar uma cópia deste projeto?")) {
+      duplicateProject.mutate({ projectId });
+    }
+  };
+
+  const handleDelete = (projectId: number) => {
+    if (confirm("Tem certeza que deseja deletar este projeto? Esta ação não pode ser desfeita.")) {
+      deleteProject.mutate({ projectId });
     }
   };
 
@@ -114,133 +153,133 @@ export default function Home() {
             </CardContent>
           </Card>
         ) : (
-          <div className="max-w-2xl mx-auto space-y-6 mt-8">
-            {/* Seleção de Plataforma */}
+          <div className="max-w-4xl mx-auto space-y-6 mt-8">
+            {/* Histórico de Projetos */}
             <Card className="bg-white/5 border-white/10">
               <CardHeader>
-                <CardTitle className="text-white text-lg">Plataforma</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Select value={platform} onValueChange={(v) => setPlatform(v as "instagram" | "tiktok")}>
-                  <SelectTrigger className="bg-white/10 border-white/20 text-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="instagram">Instagram (4:5)</SelectItem>
-                    <SelectItem value="tiktok">TikTok (9:16)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </CardContent>
-            </Card>
-
-            {/* Geração Automática */}
-            <Card className="bg-white/5 border-white/10">
-              <CardHeader>
-                <CardTitle className="text-white flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-yellow-400" />
-                  Geração Automática
-                </CardTitle>
-                <CardDescription className="text-white/70">
-                  O sistema escolhe um trecho popular da Bíblia e gera o carrossel automaticamente.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div>
-                  <label className="text-sm text-white/70 mb-2 block">Quantos carrosséis gerar?</label>
-                  <Select value={String(autoGenCount)} onValueChange={(v) => setAutoGenCount(parseInt(v))}>
-                    <SelectTrigger className="bg-white/10 border-white/20 text-white">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[1, 2, 3, 4, 5].map((num) => (
-                        <SelectItem key={num} value={String(num)}>
-                          {num} {num === 1 ? "carrossel" : "carrosséis"}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button
-                  onClick={handleAutoGenerate}
-                  disabled={isGenerating}
-                  className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold py-6 text-lg"
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                      Gerando...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-5 h-5 mr-2" />
-                      Gerar Postagem Automática
-                    </>
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Geração Manual */}
-            <Card className="bg-white/5 border-white/10">
-              <CardHeader>
-                <CardTitle className="text-white flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-blue-400" />
-                  Escolher Versículos
-                </CardTitle>
-                <CardDescription className="text-white/70">
-                  Selecione o livro e capítulo que deseja transformar em carrossel.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {!showManual ? (
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <History className="w-5 h-5 text-green-400" />
+                    Meus Carroséis
+                  </CardTitle>
                   <Button
-                    variant="outline"
-                    onClick={() => setShowManual(true)}
-                    className="w-full border-white/20 text-white hover:bg-white/10"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowHistory(!showHistory)}
+                    className="text-white/70 hover:text-white hover:bg-white/10"
                   >
-                    Escolher Manualmente
+                    {showHistory ? "Ocultar" : "Mostrar"} ({projectHistory?.length || 0})
                   </Button>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-sm text-white/70 mb-2 block">Livro</label>
-                        <Select value={selectedBook} onValueChange={setSelectedBook}>
-                          <SelectTrigger className="bg-white/10 border-white/20 text-white">
-                            <SelectValue placeholder="Selecione..." />
-                          </SelectTrigger>
-                          <SelectContent className="max-h-60">
-                            {books?.map((book) => (
-                              <SelectItem key={book.id} value={book.abbrev}>
-                                {book.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <label className="text-sm text-white/70 mb-2 block">Capítulo</label>
-                        <Select 
-                          value={selectedChapter} 
-                          onValueChange={setSelectedChapter}
-                          disabled={!selectedBook}
+                </div>
+                <CardDescription className="text-white/70">
+                  Acesse seus projetos anteriores para editar ou reutilizar.
+                </CardDescription>
+              </CardHeader>
+              {showHistory && (
+                <CardContent>
+                  {projectHistory && projectHistory.length > 0 ? (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                      {projectHistory.map((project) => (
+                        <div
+                          key={project.id}
+                          className="relative group rounded-lg overflow-hidden bg-white/5 border border-white/10 hover:border-purple-500/50 transition-all"
                         >
-                          <SelectTrigger className="bg-white/10 border-white/20 text-white">
-                            <SelectValue placeholder="Selecione..." />
-                          </SelectTrigger>
-                          <SelectContent className="max-h-60">
-                            {Array.from({ length: chapters }, (_, i) => (
-                              <SelectItem key={i + 1} value={String(i + 1)}>
-                                Capítulo {i + 1}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                          {/* Thumbnail */}
+                          <div className="aspect-[4/5] relative">
+                            {project.thumbnail ? (
+                              <img
+                                src={project.thumbnail}
+                                alt={project.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-900/50 to-slate-900/50">
+                                <Image className="w-8 h-8 text-white/30" />
+                              </div>
+                            )}
+                            {/* Overlay com ações */}
+                            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-white hover:bg-white/20"
+                                onClick={() => setLocation(`/editor/${project.id}`)}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-white hover:bg-white/20"
+                                onClick={() => handleDuplicate(project.id)}
+                                disabled={duplicateProject.isPending}
+                              >
+                                <Copy className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-red-400 hover:bg-red-500/20"
+                                onClick={() => handleDelete(project.id)}
+                                disabled={deleteProject.isPending}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          {/* Info */}
+                          <div className="p-2">
+                            <p className="text-sm font-medium text-white truncate">{project.name}</p>
+                            <p className="text-xs text-white/50">{project.slideCount} slides</p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
+                  ) : (
+                    <p className="text-center text-white/50 py-8">
+                      Nenhum carrossel criado ainda. Gere seu primeiro!
+                    </p>
+                  )}
+                </CardContent>
+              )}
+            </Card>
+
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Coluna Esquerda: Plataforma + Geração Automática */}
+              <div className="space-y-6">
+                {/* Seleção de Plataforma */}
+                <Card className="bg-white/5 border-white/10">
+                  <CardHeader>
+                    <CardTitle className="text-white text-lg">Plataforma</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Select value={platform} onValueChange={(v) => setPlatform(v as "instagram" | "tiktok")}>
+                      <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="instagram">Instagram (4:5)</SelectItem>
+                        <SelectItem value="tiktok">TikTok (9:16)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </CardContent>
+                </Card>
+
+                {/* Geração Automática */}
+                <Card className="bg-white/5 border-white/10">
+                  <CardHeader>
+                    <CardTitle className="text-white flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-yellow-400" />
+                      Geração Automática
+                    </CardTitle>
+                    <CardDescription className="text-white/70">
+                      O sistema escolhe um trecho popular da Bíblia e gera o carrossel automaticamente.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
                     <div>
                       <label className="text-sm text-white/70 mb-2 block">Quantos carrosséis gerar?</label>
-                      <Select value={String(manualGenCount)} onValueChange={(v) => setManualGenCount(parseInt(v))}>
+                      <Select value={String(autoGenCount)} onValueChange={(v) => setAutoGenCount(parseInt(v))}>
                         <SelectTrigger className="bg-white/10 border-white/20 text-white">
                           <SelectValue />
                         </SelectTrigger>
@@ -254,9 +293,9 @@ export default function Home() {
                       </Select>
                     </div>
                     <Button
-                      onClick={handleManualGenerate}
-                      disabled={isGenerating || !selectedBook || !selectedChapter}
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-6"
+                      onClick={handleAutoGenerate}
+                      disabled={isGenerating}
+                      className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold py-6 text-lg"
                     >
                       {isGenerating ? (
                         <>
@@ -265,15 +304,110 @@ export default function Home() {
                         </>
                       ) : (
                         <>
-                          <BookOpen className="w-5 h-5 mr-2" />
-                          Gerar Carrossel
+                          <Sparkles className="w-5 h-5 mr-2" />
+                          Gerar Automático
                         </>
                       )}
                     </Button>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Coluna Direita: Geração Manual */}
+              <Card className="bg-white/5 border-white/10">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <BookOpen className="w-5 h-5 text-blue-400" />
+                    Escolher Versículos
+                  </CardTitle>
+                  <CardDescription className="text-white/70">
+                    Selecione o livro e capítulo que deseja transformar em carrossel.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {!showManual ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => setShowManual(true)}
+                      className="w-full border-white/20 text-white hover:bg-white/10"
+                    >
+                      Escolher Manualmente
+                    </Button>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-sm text-white/70 mb-2 block">Livro</label>
+                          <Select value={selectedBook} onValueChange={setSelectedBook}>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                              <SelectValue placeholder="Selecione..." />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60">
+                              {books?.map((book) => (
+                                <SelectItem key={book.id} value={book.abbrev}>
+                                  {book.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="text-sm text-white/70 mb-2 block">Capítulo</label>
+                          <Select 
+                            value={selectedChapter} 
+                            onValueChange={setSelectedChapter}
+                            disabled={!selectedBook}
+                          >
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                              <SelectValue placeholder="Selecione..." />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60">
+                              {Array.from({ length: chapters }, (_, i) => (
+                                <SelectItem key={i + 1} value={String(i + 1)}>
+                                  Capítulo {i + 1}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="text-sm text-white/70 mb-2 block">Quantos carrosséis gerar?</label>
+                        <Select value={String(manualGenCount)} onValueChange={(v) => setManualGenCount(parseInt(v))}>
+                          <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[1, 2, 3, 4, 5].map((num) => (
+                              <SelectItem key={num} value={String(num)}>
+                                {num} {num === 1 ? "carrossel" : "carrosséis"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button
+                        onClick={handleManualGenerate}
+                        disabled={isGenerating || !selectedBook || !selectedChapter}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-6"
+                      >
+                        {isGenerating ? (
+                          <>
+                            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                            Gerando...
+                          </>
+                        ) : (
+                          <>
+                            <BookOpen className="w-5 h-5 mr-2" />
+                            Gerar Carrossel
+                          </>
+                        )}
+                      </Button>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
       </main>
