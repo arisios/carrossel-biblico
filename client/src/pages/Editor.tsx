@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import { useParams, useLocation } from "wouter";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Loader2, Download, ChevronLeft, ChevronRight, Home, Image as ImageIcon, Trash2, Zap } from "lucide-react";
+import { Loader2, Download, ChevronLeft, ChevronRight, Home, Image as ImageIcon, Trash2, Zap, RefreshCw } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { SlideData, SlideElement } from "../../../drizzle/schema";
 
@@ -207,6 +207,28 @@ export default function Editor() {
       trpc.useUtils().slideImages.getBySlide.invalidate();
     },
   });
+
+  // Mutation para regenerar imagem
+  const regenerateImageMutation = trpc.slideImages.regenerate.useMutation({
+    onSuccess: () => {
+      trpc.useUtils().slideImages.getBySlide.invalidate();
+      trpc.useUtils().projects.getSlides.invalidate();
+    },
+  });
+
+  // Handler para regenerar imagem
+  const handleRegenerateImage = async (imageId: number) => {
+    if (!currentSlideData) return;
+    const data = currentSlideData.data as SlideData;
+    const verseElement = data.elements?.find(el => el.role === "body" || el.type === "text");
+    const verseText = verseElement?.content || "Versículo bíblico";
+    
+    regenerateImageMutation.mutate({
+      slideId: currentSlideData.id,
+      imageId,
+      verseText,
+    });
+  };
 
   // Função para salvar alterações de texto
   const handleSaveTextEdit = () => {
@@ -630,32 +652,60 @@ export default function Editor() {
                     <Loader2 className="w-6 h-6 animate-spin text-white/50" />
                   </div>
                 ) : slideImagesData && slideImagesData.length > 0 ? (
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                  <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
                     {slideImagesData.map((img) => (
                       <div
                         key={img.id}
-                        className={`p-2 rounded-lg border transition-all ${
+                        className={`relative rounded-lg border overflow-hidden transition-all ${
                           img.isActive
-                            ? "border-green-500 bg-green-500/20"
-                            : "border-white/20 bg-white/5 hover:bg-white/10"
+                            ? "border-green-500 ring-2 ring-green-500/50"
+                            : "border-white/20 hover:border-white/40"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <button
-                            onClick={() => handleSelectImage(img.id)}
-                            className="flex-1 text-left text-sm hover:text-purple-400"
-                          >
-                            <div className="text-xs text-white/70">
-                              {img.isActive ? "✓ Ativa" : "Selecionar"}
+                        {/* Thumbnail da imagem */}
+                        <button
+                          onClick={() => handleSelectImage(img.id)}
+                          className="w-full aspect-square"
+                        >
+                          <img
+                            src={img.imageUrl}
+                            alt="Imagem do slide"
+                            className="w-full h-full object-cover"
+                          />
+                          {img.isActive && (
+                            <div className="absolute top-1 left-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded">
+                              ✓ Ativa
                             </div>
-                          </button>
+                          )}
+                        </button>
+                        
+                        {/* Botões de ação */}
+                        <div className="absolute bottom-1 right-1 flex gap-1">
+                          {/* Botão Regenerar */}
+                          <Button
+                            onClick={() => handleRegenerateImage(img.id)}
+                            disabled={regenerateImageMutation.isPending}
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 bg-black/50 text-white hover:bg-purple-600"
+                            title="Regenerar imagem"
+                          >
+                            {regenerateImageMutation.isPending ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <RefreshCw className="w-3 h-3" />
+                            )}
+                          </Button>
+                          
+                          {/* Botão Deletar */}
                           {!img.isActive && (
                             <Button
                               onClick={() => handleDeleteImage(img.id)}
                               disabled={deleteImageMutation.isPending}
                               variant="ghost"
                               size="icon"
-                              className="h-6 w-6 text-white/70 hover:text-red-400"
+                              className="h-6 w-6 bg-black/50 text-white hover:bg-red-600"
+                              title="Deletar imagem"
                             >
                               <Trash2 className="w-3 h-3" />
                             </Button>

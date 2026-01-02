@@ -141,4 +141,93 @@ export const slideImagesRouter = router({
       
       return { success: true };
     }),
+
+  // Regenerar imagem existente (gera nova imagem e substitui)
+  regenerate: protectedProcedure
+    .input(z.object({
+      slideId: z.number(),
+      imageId: z.number(),
+      verseText: z.string(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+      
+      try {
+        // Template bíblico baseado nas lições aprendidas
+        const BIBLICAL_STYLE = `
+STYLE: Biblical art meets modern photography
+- Warm, golden lighting suggesting divine presence
+- Majestic landscapes (Israel, Middle East inspired)
+- Human figures in flowing robes when appropriate
+- Nature elements: olive trees, vineyards, desert, sea
+
+MOOD: Sacred, reverent, hopeful, peaceful
+
+COLOR PALETTE:
+- Golds and ambers (divine light)
+- Deep blues (sky, water)
+- Earth tones (sand, stone)
+- Soft greens (life, growth)
+
+FORBIDDEN:
+- Modern clothing or technology
+- Text, watermarks, logos
+- Dark, depressing, scary imagery
+`;
+        
+        const prompt = `${input.verseText}\n\n${BIBLICAL_STYLE}`;
+        
+        const { url: imageUrl } = await generateImage({ prompt });
+        
+        if (!imageUrl) {
+          throw new Error("Falha ao gerar imagem");
+        }
+        
+        // Atualizar imagem no banco
+        await db.update(slideImages)
+          .set({
+            imageUrl,
+            fileKey: `regenerated/${Date.now()}.png`,
+          })
+          .where(eq(slideImages.id, input.imageId));
+        
+        // Se era a imagem ativa, atualizar o slide também
+        const [image] = await db
+          .select()
+          .from(slideImages)
+          .where(eq(slideImages.id, input.imageId));
+        
+        if (image?.isActive) {
+          const [slide] = await db
+            .select()
+            .from(slides)
+            .where(eq(slides.id, input.slideId));
+          
+          if (slide) {
+            const data = slide.data as SlideData;
+            const updatedData = {
+              ...data,
+              background: {
+                ...data.background,
+                value: imageUrl,
+                type: "image" as const,
+              },
+            };
+            
+            await db.update(slides)
+              .set({ data: updatedData as any })
+              .where(eq(slides.id, input.slideId));
+          }
+        }
+        
+        return { 
+          success: true, 
+          imageUrl 
+        };
+      } catch (error) {
+        console.error("Erro ao regenerar imagem:", error);
+        throw new Error("Falha ao regenerar imagem");
+      }
+    }),
 });

@@ -161,3 +161,6 @@ export const slideImages = mysqlTable("slide_images", {
 
 export type SlideImage = typeof slideImages.$inferSelect;
 export type InsertSlideImage = typeof slideImages.$inferInsert;
+
+
+
