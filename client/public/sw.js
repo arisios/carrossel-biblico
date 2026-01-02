@@ -1,120 +1,46 @@
-const CACHE_NAME = 'carrosseis-biblicos-v2';
-const urlsToCache = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-];
+// Service Worker v3 - Limpar cache e usar Network First
+const CACHE_NAME = 'carrosseis-biblicos-v3';
 
-// Instalar Service Worker e fazer cache dos arquivos
+// Instalar Service Worker
 self.addEventListener('install', event => {
-  console.log('Service Worker instalando...');
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => {
-        console.log('Cache aberto');
-        return cache.addAll(urlsToCache).catch(err => {
-          console.log('Erro ao fazer cache:', err);
-          // Continuar mesmo se alguns arquivos falharem
-        });
-      })
-      .catch(err => console.log('Erro ao abrir cache:', err))
-  );
+  console.log('[SW] Instalando v3...');
+  // Forçar ativação imediata
   self.skipWaiting();
 });
 
-// Ativar Service Worker e limpar caches antigos
+// Ativar Service Worker e LIMPAR TODOS os caches antigos
 self.addEventListener('activate', event => {
-  console.log('Service Worker ativando...');
+  console.log('[SW] Ativando v3...');
   event.waitUntil(
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(cacheName => {
-          if (cacheName !== CACHE_NAME) {
-            console.log('Deletando cache antigo:', cacheName);
-            return caches.delete(cacheName);
-          }
+          console.log('[SW] Deletando cache:', cacheName);
+          return caches.delete(cacheName);
         })
       );
+    }).then(() => {
+      console.log('[SW] Todos os caches limpos!');
+      return self.clients.claim();
     })
   );
-  self.clients.claim();
 });
 
-// Estratégia: Network First com fallback para Cache
+// Estratégia: SEMPRE Network First (sem cache por enquanto)
 self.addEventListener('fetch', event => {
-  const { request } = event;
-  const url = new URL(request.url);
-
-  // Ignorar requisições para APIs
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response && response.status === 200) {
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME)
-              .then(cache => {
-                cache.put(request, responseToCache).catch(() => {});
-              });
-          }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(request)
-            .then(response => response || new Response('Offline', { status: 503 }));
-        })
-    );
-    return;
-  }
-
-  // Para documentos HTML: Network First
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response && response.status === 200) {
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME)
-              .then(cache => {
-                cache.put(request, responseToCache).catch(() => {});
-              });
-          }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(request)
-            .then(response => response || caches.match('/index.html'))
-            .catch(() => new Response('Offline', { status: 503 }));
-        })
-    );
-    return;
-  }
-
-  // Para outros recursos: Cache First
+  // Sempre buscar da rede primeiro
   event.respondWith(
-    caches.match(request)
+    fetch(event.request)
       .then(response => {
-        if (response) {
-          return response;
-        }
-        return fetch(request)
-          .then(response => {
-            if (!response || response.status !== 200) {
-              return response;
-            }
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME)
-              .then(cache => {
-                cache.put(request, responseToCache).catch(() => {});
-              });
-            return response;
-          })
-          .catch(() => {
-            return new Response('Offline', { status: 503 });
-          });
+        return response;
       })
-      .catch(() => {
-        return new Response('Offline', { status: 503 });
+      .catch(error => {
+        console.log('[SW] Erro de rede:', error);
+        // Retornar erro genérico se offline
+        return new Response('Offline', { 
+          status: 503,
+          statusText: 'Service Unavailable'
+        });
       })
   );
 });
