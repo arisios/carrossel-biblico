@@ -42,3 +42,11 @@
 - [x] Remover integração com ElevenLabs
 - [x] Corrigir erro NotFoundError no Home.tsx
 - [x] Testar geração de carrosséis (funcionando!)
+
+
+## Fase 8: Controles de Edição de Texto
+- [x] Adicionar painel de edição de texto no Editor
+- [x] Implementar controles: posição, tamanho, cor, margens, altura da linha
+- [x] Ajustar padrão: texto no topo, centralizado, 1px entre linhas
+- [x] Implementar função de salvar alterações
+- [ ] Testar edição completa

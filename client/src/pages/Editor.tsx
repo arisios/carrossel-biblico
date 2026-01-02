@@ -93,23 +93,11 @@ function renderTextElement(
 
   // Quebrar texto em linhas
   const maxWidth = width - marginLeft - marginRight;
-  const lineHeight = fontSize * (element.lineHeight || 1.5);
+  const lineHeight = fontSize * (element.lineHeight || 1) + (element.letterSpacing || 1);
   const lines = wrapText(ctx, element.content, maxWidth);
 
-  // Calcular posição inicial Y baseado no role
-  const totalTextHeight = lines.length * lineHeight;
-  let textY: number;
-  
-  if (element.role === "body") {
-    // Body: centralizar verticalmente na área definida
-    textY = y + (height - totalTextHeight) / 2;
-  } else if (element.role === "subtitle") {
-    // Subtitle: posicionar no Y definido (parte inferior)
-    textY = y;
-  } else {
-    // Default: usar posição Y diretamente
-    textY = y;
-  }
+  // Posicionar texto no topo (nao centralizado)
+  let textY = y;
 
   // Calcular posição X baseado no alinhamento
   let textX = x + marginLeft;
@@ -141,7 +129,15 @@ export default function Editor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [imagesLoaded, setImagesLoaded] = useState(false);
   
-
+  // Estados para edição de texto
+  const [editingElementIndex, setEditingElementIndex] = useState<number | null>(null);
+  const [editText, setEditText] = useState("");
+  const [editFontSize, setEditFontSize] = useState(36);
+  const [editColor, setEditColor] = useState("#FFFFFF");
+  const [editMarginLeft, setEditMarginLeft] = useState(0);
+  const [editMarginRight, setEditMarginRight] = useState(0);
+  const [editLineHeight, setEditLineHeight] = useState(1);
+  const [editLetterSpacing, setEditLetterSpacing] = useState(0);
 
   const projectId = parseInt(id || "0");
 
@@ -161,7 +157,43 @@ export default function Editor() {
   const currentSlideData = slides?.[currentSlide];
   const platform = project?.platform || "instagram";
 
+  // Mutation para atualizar slide
+  const updateSlideMutation = trpc.projects.updateSlide.useMutation({
+    onSuccess: () => {
+      // Recarregar slides
+      trpc.useUtils().projects.getSlides.invalidate();
+    },
+  });
 
+  // Função para salvar alterações de texto
+  const handleSaveTextEdit = () => {
+    if (!currentSlideData || editingElementIndex === null) return;
+    
+    const data = currentSlideData.data as SlideData;
+    const updatedElements = [...(data.elements || [])];
+    
+    if (updatedElements[editingElementIndex]) {
+      updatedElements[editingElementIndex] = {
+        ...updatedElements[editingElementIndex],
+        content: editText,
+        fontSize: editFontSize,
+        color: editColor,
+        marginLeft: editMarginLeft,
+        marginRight: editMarginRight,
+        lineHeight: editLineHeight,
+        letterSpacing: editLetterSpacing,
+      };
+    }
+    
+    const updatedData = { ...data, elements: updatedElements };
+    
+    updateSlideMutation.mutate({
+      slideId: currentSlideData.id,
+      data: updatedData,
+    });
+    
+    setEditingElementIndex(null);
+  };
 
   // Pré-carregar todas as imagens de fundo
   useEffect(() => {
@@ -450,6 +482,120 @@ export default function Editor() {
               </Button>
             </div>
 
+          </Card>
+
+          {/* Painel de Edição de Texto */}
+          <Card className="bg-white/5 border-white/10 p-4 w-full lg:w-80 max-h-96 overflow-y-auto">
+            <h2 className="text-lg font-semibold mb-4">Editar Texto</h2>
+            {currentSlideData?.data && (() => {
+              const data = currentSlideData.data as SlideData;
+              const elements = data.elements || [];
+              return (
+                <div className="space-y-4">
+                  {elements.map((element, idx) => (
+                    <div key={idx} className="p-3 bg-white/10 rounded-lg border border-white/20">
+                      <button
+                        onClick={() => {
+                          setEditingElementIndex(idx);
+                          setEditText(element.content || "");
+                          setEditFontSize(element.fontSize || 36);
+                          setEditColor(element.color || "#FFFFFF");
+                          setEditMarginLeft(element.marginLeft || 0);
+                          setEditMarginRight(element.marginRight || 0);
+                          setEditLineHeight(element.lineHeight || 1);
+                          setEditLetterSpacing(element.letterSpacing || 0);
+                        }}
+                        className="text-sm font-medium text-white mb-2 hover:text-purple-400"
+                      >
+                        {element.role}: {element.content?.substring(0, 30)}...
+                      </button>
+                      {editingElementIndex === idx && (
+                        <div className="space-y-2 mt-2 text-sm">
+                          <div>
+                            <label className="text-white/70 block mb-1">Texto</label>
+                            <textarea
+                              value={editText}
+                              onChange={(e) => setEditText(e.target.value)}
+                              className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs"
+                              rows={3}
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="text-white/70 block mb-1">Tamanho</label>
+                              <input
+                                type="number"
+                                value={editFontSize}
+                                onChange={(e) => setEditFontSize(parseInt(e.target.value))}
+                                className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-white/70 block mb-1">Cor</label>
+                              <input
+                                type="color"
+                                value={editColor}
+                                onChange={(e) => setEditColor(e.target.value)}
+                                className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 h-8"
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="text-white/70 block mb-1">Margem E</label>
+                              <input
+                                type="number"
+                                value={editMarginLeft}
+                                onChange={(e) => setEditMarginLeft(parseInt(e.target.value))}
+                                className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-white/70 block mb-1">Margem D</label>
+                              <input
+                                type="number"
+                                value={editMarginRight}
+                                onChange={(e) => setEditMarginRight(parseInt(e.target.value))}
+                                className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs"
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="text-white/70 block mb-1">Altura Linha</label>
+                              <input
+                                type="number"
+                                step="0.1"
+                                value={editLineHeight}
+                                onChange={(e) => setEditLineHeight(parseFloat(e.target.value))}
+                                className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-white/70 block mb-1">Entre Linhas</label>
+                              <input
+                                type="number"
+                                step="0.1"
+                                value={editLetterSpacing}
+                                onChange={(e) => setEditLetterSpacing(parseFloat(e.target.value))}
+                                className="w-full bg-white/5 border border-white/20 rounded px-2 py-1 text-white text-xs"
+                              />
+                            </div>
+                          </div>
+                          <Button 
+                            onClick={handleSaveTextEdit}
+                            disabled={updateSlideMutation.isPending}
+                            className="w-full bg-purple-600 hover:bg-purple-700 text-xs h-8"
+                          >
+                            {updateSlideMutation.isPending ? "Salvando..." : "Salvar"}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </Card>
 
           {/* Lista de Slides */}

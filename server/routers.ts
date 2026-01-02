@@ -86,9 +86,25 @@ export const appRouter = router({
         
         return projectSlides;
       }),
+
+    updateSlide: protectedProcedure
+      .input(z.object({
+        slideId: z.number(),
+        data: z.any(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("Database not available");
+        
+        await db.update(slides)
+          .set({ data: input.data as any })
+          .where(eq(slides.id, input.slideId));
+        
+        return { success: true };
+      }),
   }),
 
-  // Router de geração
+  // Router de geracao
   generate: router({
     // Geração automática (sistema escolhe o trecho)
     auto: protectedProcedure
@@ -287,16 +303,16 @@ async function generateSlides(
             role: "body",
             content: verseText,
             x: 15,
-            y: 30,
+            y: 40,
             width: 350,
-            height: 380,
+            height: 350,
             fontSize: 36,
             fontFamily: "Inter",
             fontWeight: "bold",
             color: "#FFFFFF",
             textAlign: "center",
-            lineHeight: 1.5,
-            letterSpacing: 0.5,
+            lineHeight: 1,
+            letterSpacing: 1,
             marginLeft: 30,
             marginRight: 30,
             rotation: 0,
@@ -316,7 +332,7 @@ async function generateSlides(
             role: "subtitle",
             content: verseRef,
             x: 15,
-            y: 420,
+            y: 410,
             width: 350,
             height: 40,
             fontSize: 20,
