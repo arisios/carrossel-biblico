@@ -49,9 +49,10 @@
 - [x] Implementar controles: posição, tamanho, cor, margens, altura da linha
 - [x] Ajustar padrão: texto no topo, centralizado, 1px entre linhas
 - [x] Implementar função de salvar alterações
-- [ ] Testar edição completa
-
+- [x] Testar edição completa
 
 ## Fase 9: Correção de Erro NotFoundError
 - [x] Remover Sonner (toast) que está causando erro
-- [x] Testar todos os botões após remoção
+- [x] Remover todas as referências a sonner do Editor.tsx
+- [x] Limpar cache completamente
+- [x] Resetar servidor

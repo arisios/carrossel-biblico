@@ -3,7 +3,6 @@ import { Card } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import { useParams, useLocation } from "wouter";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { toast } from "sonner";
 import { Loader2, Download, ChevronLeft, ChevronRight, Home, Image as ImageIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { SlideData, SlideElement } from "../../../drizzle/schema";
@@ -309,7 +308,7 @@ export default function Editor() {
   // Função de download (baseada no documento)
   const handleDownload = async () => {
     if (!slides || slides.length === 0) {
-      toast.error("Nenhum slide para baixar");
+      console.error("Nenhum slide para baixar");
       return;
     }
 
@@ -324,7 +323,7 @@ export default function Editor() {
     try {
       for (let i = 0; i < slides.length; i++) {
         const slide = slides[i];
-        toast.info(`Baixando slide ${i + 1} de ${slides.length}...`);
+        console.log(`Baixando slide ${i + 1} de ${slides.length}...`);
 
         // Renderizar slide em alta resolução
         const slideData = slide.data as SlideData;
@@ -365,10 +364,9 @@ export default function Editor() {
         }
       }
 
-      toast.success("Download concluído!");
+      console.log("Download concluído!");
     } catch (error) {
       console.error("Erro no download:", error);
-      toast.error("Erro ao baixar slides");
     } finally {
       setIsDownloading(false);
       setDownloadProgress(0);
